@@ -19,14 +19,30 @@ class SyllabusCatalogLoader(private val context: Context) {
     private fun loadCatalog(): SyllabusCatalogJson? {
         cachedCatalog?.let { return it }
         return runCatching {
-            val raw = context.assets.open("syllabus_catalog.json")
+            val baseRaw = context.assets.open("syllabus_catalog.json")
                 .bufferedReader()
                 .use { it.readText() }
-            json.decodeFromString<SyllabusCatalogJson>(raw).also { cachedCatalog = it }
+            val baseCatalog = json.decodeFromString<SyllabusCatalogJson>(baseRaw)
+
+            // Merge modular granular NCERT/PW subject bank files from assets/syllabus/
+            val mergedBanks = baseCatalog.subjectBanks.toMutableMap()
+            val bankFiles = context.assets.list("syllabus").orEmpty()
+                .filter { it.endsWith(".json") }
+            bankFiles.forEach { filename ->
+                runCatching {
+                    val bankRaw = context.assets.open("syllabus/$filename")
+                        .bufferedReader()
+                        .use { it.readText() }
+                    val extraBanks = json.decodeFromString>(bankRaw)
+                    mergedBanks.putAll(extraBanks)
+                }
+            }
+
+            baseCatalog.copy(subjectBanks = mergedBanks).also { cachedCatalog = it }
         }.getOrNull()
     }
 
-    fun currentCatalogVersion(): String = loadCatalog()?.catalogVersion ?: "2026.2"
+    fun currentCatalogVersion(): String = loadCatalog()?.catalogVersion ?: "2026.3"
 
     fun findDataset(datasetKey: String): DatasetEntryJson? {
         val catalog = loadCatalog() ?: return null
@@ -41,10 +57,6 @@ class SyllabusCatalogLoader(private val context: Context) {
                 .maxByOrNull { it.matchTokens.size * 100 + it.matchTokens.sumOf { t -> t.length } }
     }
 
-    /**
-     * Populates or upgrades the official syllabus structure for a journey.
-     * Never overwrites existing official topic progress or deletes custom items.
-     */
     suspend fun syncOfficialSyllabusForJourney(
         dao: EduTrackDao,
         journey: AcademicJourneyEntity
@@ -161,7 +173,7 @@ class SyllabusCatalogLoader(private val context: Context) {
 
         dao.updateJourney(
             journey.copy(
-                syllabusDatasetVersion = dataset.datasetVersion,
+                syllabusDatasetVersion = catalog.catalogVersion,
                 syllabusSourceRef = dataset.officialSourceRef,
                 syllabusVerifiedDate = dataset.verificationDate,
                 isDatasetComplete = dataset.isComplete
