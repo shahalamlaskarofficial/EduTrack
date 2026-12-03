@@ -7,6 +7,8 @@ import com.edutrack.app.data.local.EduTrackDao
 import com.edutrack.app.data.local.SubjectEntity
 import com.edutrack.app.data.local.TopicEntity
 import com.edutrack.app.data.local.TopicStatus
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 class SyllabusCatalogLoader(private val context: Context) {
@@ -22,10 +24,10 @@ class SyllabusCatalogLoader(private val context: Context) {
             val baseRaw = context.assets.open("syllabus_catalog.json")
                 .bufferedReader()
                 .use { it.readText() }
-            val baseCatalog = json.decodeFromString<SyllabusCatalogJson>(baseRaw)
+            val baseCatalog = json.decodeFromString(SyllabusCatalogJson.serializer(), baseRaw)
 
-            // Merge modular granular NCERT/PW subject bank files from assets/syllabus/
             val mergedBanks = baseCatalog.subjectBanks.toMutableMap()
+            val mapSerializer = MapSerializer(String.serializer(), SubjectBankJson.serializer())
             val bankFiles = context.assets.list("syllabus").orEmpty()
                 .filter { it.endsWith(".json") }
             bankFiles.forEach { filename ->
@@ -33,7 +35,7 @@ class SyllabusCatalogLoader(private val context: Context) {
                     val bankRaw = context.assets.open("syllabus/$filename")
                         .bufferedReader()
                         .use { it.readText() }
-                    val extraBanks = json.decodeFromString>(bankRaw)
+                    val extraBanks = json.decodeFromString(mapSerializer, bankRaw)
                     mergedBanks.putAll(extraBanks)
                 }
             }
