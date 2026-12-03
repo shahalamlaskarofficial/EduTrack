@@ -3,7 +3,6 @@ package com.edutrack.app.ui.planner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.edutrack.app.data.local.AcademicJourneyEntity
 import com.edutrack.app.data.local.ChapterEntity
 import com.edutrack.app.data.local.ExamCountdownEntity
 import com.edutrack.app.data.local.RevisionScheduleEntity
@@ -23,76 +22,73 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 enum class PlannerSection(val label: String) {
-    TASKS("Study Planner"),
+    PLANNER("Planner"),
     REVISION("Revision"),
     EXAMS("Countdowns")
 }
 
-data class TopicOption(
+data class TopicOptionItem(
     val topic: TopicEntity,
     val subjectName: String,
     val chapterTitle: String
 )
 
-data class TaskWithTopic(
+data class TaskDisplayItem(
     val task: StudyTaskEntity,
-    val linkedTopicTitle: String?,
-    val linkedSubjectName: String?
+    val linkedTopicLabel: String?
 )
 
-data class RevisionItemUi(
+data class RevisionDisplayItem(
     val revision: RevisionScheduleEntity,
     val topicTitle: String,
-    val chapterTitle: String,
     val subjectName: String,
+    val chapterTitle: String,
     val daysFromToday: Long
 )
 
-data class CountdownItemUi(
+data class ExamCountdownDisplay(
     val entity: ExamCountdownEntity,
     val daysRemaining: Long,
-    val syllabusPercent: Int,
+    val overallPercent: Int,
     val chaptersRemaining: Int,
-    val revisionsDueCount: Int
+    val pendingRevisions: Int
 )
 
-private data class PlannerControls(
-    val selectedSection: PlannerSection = PlannerSection.TASKS,
-    val selectedEpochDay: Long = LocalDate.now().toEpochDay(),
+private data class PlannerControlState(
+    val section: PlannerSection = PlannerSection.PLANNER,
+    val selectedDateEpochDay: Long = LocalDate.now().toEpochDay(),
     val isCalendarMode: Boolean = true,
-    val showPreviousTasks: Boolean = false
+    val showPastTasks: Boolean = false
 )
 
-private data class SyllabusBase(
-    val journey: AcademicJourneyEntity?,
+private data class SyllabusPart(
     val subjects: List<SubjectEntity>,
     val chapters: List<ChapterEntity>,
     val topics: List<TopicEntity>
 )
 
-private data class PlannerRecords(
+private data class SchedulePart(
     val tasks: List<StudyTaskEntity>,
     val revisions: List<RevisionScheduleEntity>,
-    val countdowns: List<ExamCountdownEntity>,
-    val controls: PlannerControls
+    val exams: List<ExamCountdownEntity>
 )
 
 data class PlannerUiState(
-    val selectedSection: PlannerSection = PlannerSection.TASKS,
-    val selectedEpochDay: Long = LocalDate.now().toEpochDay(),
+    val section: PlannerSection = PlannerSection.PLANNER,
+    val selectedDateEpochDay: Long = LocalDate.now().toEpochDay(),
     val isCalendarMode: Boolean = true,
-    val showPreviousTasks: Boolean = false,
-    val dailyTasksForSelectedDate: List<TaskWithTopic> = emptyList(),
-    val allPendingDailyTasks: List<TaskWithTopic> = emptyList(),
-    val weeklyGoals: List<TaskWithTopic> = emptyList(),
-    val previousTasks: List<TaskWithTopic> = emptyList(),
-    val dueRevisions: List<RevisionItemUi> = emptyList(),
-    val upcomingRevisions: List<RevisionItemUi> = emptyList(),
-    val completedRevisions: List<RevisionItemUi> = emptyList(),
-    val practiceTopics: List<TopicOption> = emptyList(),
-    val completedTopicsForRevision: List<TopicOption> = emptyList(),
-    val allTopicsForLinking: List<TopicOption> = emptyList(),
-    val countdowns: List<CountdownItemUi> = emptyList()
+    val showPastTasks: Boolean = false,
+    val dailyTasksForSelectedDate: List<TaskDisplayItem> = emptyList(),
+    val allUpcomingTasks: List<TaskDisplayItem> = emptyList(),
+    val weeklyGoals: List<TaskDisplayItem> = emptyList(),
+    val pastTasks: List<TaskDisplayItem> = emptyList(),
+    val revisionsDueToday: List<RevisionDisplayItem> = emptyList(),
+    val upcomingRevisions: List<RevisionDisplayItem> = emptyList(),
+    val completedRevisions: List<RevisionDisplayItem> = emptyList(),
+    val practiceRequiredTopics: List<TopicOptionItem> = emptyList(),
+    val completedTopicsForRevision: List<TopicOptionItem> = emptyList(),
+    val allTopicOptions: List<TopicOptionItem> = emptyList(),
+    val examCountdowns: List<ExamCountdownDisplay> = emptyList()
 )
 
 class PlannerViewModel(
@@ -100,132 +96,139 @@ class PlannerViewModel(
     private val journeyId: Long
 ) : ViewModel() {
 
-    private val controls = MutableStateFlow(PlannerControls())
+    private val controlState = MutableStateFlow(PlannerControlState())
 
-    private val baseFlow = combine(
-        repository.observeJourney(journeyId),
+    private val syllabusPartFlow = combine(
         repository.observeSubjects(journeyId),
         repository.observeChaptersForJourney(journeyId),
         repository.observeTopicsForJourney(journeyId)
-    ) { journey, subjects, chapters, topics ->
-        SyllabusBase(journey, subjects, chapters, topics)
+    ) { subjects, chapters, topics ->
+        SyllabusPart(subjects, chapters, topics)
     }
 
-    private val recordsFlow = combine(
+    private val schedulePartFlow = combine(
         repository.observeAllTasks(journeyId),
         repository.observeAllRevisions(journeyId),
-        repository.observeExamCountdowns(journeyId),
-        controls
-    ) { tasks, revisions, countdowns, ctrl ->
-        PlannerRecords(tasks, revisions, countdowns, ctrl)
+        repository.observeExamCountdowns(journeyId)
+    ) { tasks, revisions, exams ->
+        SchedulePart(tasks, revisions, exams)
     }
 
-    val uiState: StateFlow<PlannerUiState> = combine(baseFlow, recordsFlow) { base, rec ->
+    val uiState: StateFlow<PlannerUiState> = combine(
+        syllabusPartFlow,
+        schedulePartFlow,
+        controlState
+    ) { syl, sched, ctrl ->
         val today = LocalDate.now().toEpochDay()
-        val subjectMap = base.subjects.associateBy { it.id }
-        val chapterMap = base.chapters.associateBy { it.id }
-        val topicMap = base.topics.associateBy { it.id }
+        val subjectMap = syl.subjects.associateBy { it.id }
+        val chapterMap = syl.chapters.associateBy { it.id }
+        val topicMap = syl.topics.associateBy { it.id }
 
-        val topicOptions = base.topics.mapNotNull { topic ->
+        val allTopicOptions = syl.topics.mapNotNull { topic ->
             val ch = chapterMap[topic.chapterId] ?: return@mapNotNull null
             val sub = subjectMap[ch.subjectId] ?: return@mapNotNull null
-            TopicOption(topic = topic, subjectName = sub.name, chapterTitle = ch.title)
+            TopicOptionItem(topic = topic, subjectName = sub.name, chapterTitle = ch.title)
         }
 
-        val enrichedTasks = rec.tasks.map { task ->
-            val topic = task.linkedTopicId?.let { topicMap[it] }
-            val ch = topic?.let { chapterMap[it.chapterId] }
-            val sub = ch?.let { subjectMap[it.subjectId] }
-            TaskWithTopic(
-                task = task,
-                linkedTopicTitle = topic?.title,
-                linkedSubjectName = sub?.name
-            )
+        val topicOptionById = allTopicOptions.associateBy { it.topic.id }
+
+        fun toTaskDisplay(task: StudyTaskEntity): TaskDisplayItem {
+            val label = task.linkedTopicId?.let { tid ->
+                topicOptionById[tid]?.let { "${it.subjectName}: ${it.topic.title}" }
+            }
+            return TaskDisplayItem(task = task, linkedTopicLabel = label)
         }
 
-        val dailyForDate = enrichedTasks.filter {
-            !it.task.isWeeklyGoal && it.task.targetEpochDay == rec.controls.selectedEpochDay
-        }
-        val allPendingDaily = enrichedTasks.filter {
-            !it.task.isWeeklyGoal && !it.task.isCompleted && it.task.targetEpochDay >= today
-        }.sortedBy { it.task.targetEpochDay }
-        val weeklyGoals = enrichedTasks.filter { it.task.isWeeklyGoal }
-        val previousTasks = enrichedTasks.filter {
-            !it.task.isWeeklyGoal && (it.task.targetEpochDay < today || it.task.isCompleted)
-        }.sortedByDescending { it.task.targetEpochDay }
+        val dailySelected = sched.tasks
+            .filter { !it.isWeeklyGoal && it.targetEpochDay == ctrl.selectedDateEpochDay }
+            .map(::toTaskDisplay)
 
-        val enrichedRevisions = rec.revisions.mapNotNull { rev ->
-            val topic = topicMap[rev.topicId] ?: return@mapNotNull null
-            val ch = chapterMap[topic.chapterId] ?: return@mapNotNull null
-            val sub = subjectMap[ch.subjectId] ?: return@mapNotNull null
-            val diff = ChronoUnit.DAYS.between(LocalDate.ofEpochDay(today), LocalDate.ofEpochDay(rev.dueEpochDay))
-            RevisionItemUi(
+        val upcomingList = sched.tasks
+            .filter { !it.isWeeklyGoal && it.targetEpochDay >= today }
+            .sortedWith(compareBy<StudyTaskEntity> { it.targetEpochDay }.thenBy { it.isCompleted })
+            .map(::toTaskDisplay)
+
+        val weeklyGoals = sched.tasks
+            .filter { it.isWeeklyGoal }
+            .sortedWith(compareBy<StudyTaskEntity> { it.isCompleted }.thenBy { it.targetEpochDay })
+            .map(::toTaskDisplay)
+
+        val pastTasks = sched.tasks
+            .filter { !it.isWeeklyGoal && it.targetEpochDay < today }
+            .sortedByDescending { it.targetEpochDay }
+            .map(::toTaskDisplay)
+
+        val allRevItems = sched.revisions.mapNotNull { rev ->
+            val opt = topicOptionById[rev.topicId]
+            val topicTitle = opt?.topic?.title ?: topicMap[rev.topicId]?.title ?: return@mapNotNull null
+            RevisionDisplayItem(
                 revision = rev,
-                topicTitle = topic.title,
-                chapterTitle = ch.title,
-                subjectName = sub.name,
-                daysFromToday = diff
+                topicTitle = topicTitle,
+                subjectName = opt?.subjectName ?: "Subject",
+                chapterTitle = opt?.chapterTitle ?: "Chapter",
+                daysFromToday = ChronoUnit.DAYS.between(
+                    LocalDate.ofEpochDay(today),
+                    LocalDate.ofEpochDay(rev.dueEpochDay)
+                )
             )
         }
 
-        val dueRevisions = enrichedRevisions
+        val dueToday = allRevItems
             .filter { !it.revision.isCompleted && it.revision.dueEpochDay <= today }
             .sortedBy { it.revision.dueEpochDay }
 
-        val upcomingRevisions = enrichedRevisions
+        val upcomingRevs = allRevItems
             .filter { !it.revision.isCompleted && it.revision.dueEpochDay > today }
             .sortedBy { it.revision.dueEpochDay }
 
-        val completedRevisions = enrichedRevisions
+        val completedRevs = allRevItems
             .filter { it.revision.isCompleted }
             .sortedByDescending { it.revision.completedAtMillis ?: 0L }
-            .take(25)
 
-        val practiceTopics = topicOptions.filter { it.topic.status == TopicStatus.REVISION_REQUIRED }
-        val completedForRevision = topicOptions.filter {
-            it.topic.status == TopicStatus.COMPLETED || it.topic.status == TopicStatus.REVISION_REQUIRED
-        }
+        val practiceTopics = allTopicOptions.filter { it.topic.status == TopicStatus.REVISION_REQUIRED }
+        val completedTopics = allTopicOptions.filter { it.topic.status == TopicStatus.COMPLETED }
 
-        val totalTopics = base.topics.size
-        val completedTopics = base.topics.count { it.status == TopicStatus.COMPLETED }
-        val syllabusPercent = if (totalTopics > 0) (completedTopics * 100) / totalTopics else 0
-        val topicsByChapter = base.topics.groupBy { it.chapterId }
-        val completedChapters = base.chapters.count { ch ->
+        // Metrics for Exam Countdowns
+        val topicsByChapter = syl.topics.groupBy { it.chapterId }
+        val totalTopics = syl.topics.size
+        val completedTopicCount = syl.topics.count { it.status == TopicStatus.COMPLETED }
+        val overallPercent = if (totalTopics > 0) ((completedTopicCount * 100f) / totalTopics).toInt() else 0
+        val completedChapters = syl.chapters.count { ch ->
             val list = topicsByChapter[ch.id].orEmpty()
             list.isNotEmpty() && list.all { it.status == TopicStatus.COMPLETED }
         }
-        val chaptersRemaining = (base.chapters.size - completedChapters).coerceAtLeast(0)
+        val chaptersRemaining = (syl.chapters.size - completedChapters).coerceAtLeast(0)
+        val pendingRevisionCount = dueToday.size + upcomingRevs.size
 
-        val countdownItems = rec.countdowns.map { cd ->
-            val daysLeft = ChronoUnit.DAYS.between(
-                LocalDate.now(),
-                LocalDate.ofEpochDay(cd.examEpochDay)
-            )
-            CountdownItemUi(
-                entity = cd,
-                daysRemaining = daysLeft,
-                syllabusPercent = syllabusPercent,
+        val examDisplays = sched.exams.map { exam ->
+            ExamCountdownDisplay(
+                entity = exam,
+                daysRemaining = ChronoUnit.DAYS.between(
+                    LocalDate.now(),
+                    LocalDate.ofEpochDay(exam.examEpochDay)
+                ),
+                overallPercent = overallPercent,
                 chaptersRemaining = chaptersRemaining,
-                revisionsDueCount = dueRevisions.size
+                pendingRevisions = pendingRevisionCount
             )
         }
 
         PlannerUiState(
-            selectedSection = rec.controls.selectedSection,
-            selectedEpochDay = rec.controls.selectedEpochDay,
-            isCalendarMode = rec.controls.isCalendarMode,
-            showPreviousTasks = rec.controls.showPreviousTasks,
-            dailyTasksForSelectedDate = dailyForDate,
-            allPendingDailyTasks = allPendingDaily,
+            section = ctrl.section,
+            selectedDateEpochDay = ctrl.selectedDateEpochDay,
+            isCalendarMode = ctrl.isCalendarMode,
+            showPastTasks = ctrl.showPastTasks,
+            dailyTasksForSelectedDate = dailySelected,
+            allUpcomingTasks = upcomingList,
             weeklyGoals = weeklyGoals,
-            previousTasks = previousTasks,
-            dueRevisions = dueRevisions,
-            upcomingRevisions = upcomingRevisions,
-            completedRevisions = completedRevisions,
-            practiceTopics = practiceTopics,
-            completedTopicsForRevision = completedForRevision,
-            allTopicsForLinking = topicOptions,
-            countdowns = countdownItems
+            pastTasks = pastTasks,
+            revisionsDueToday = dueToday,
+            upcomingRevisions = upcomingRevs,
+            completedRevisions = completedRevs,
+            practiceRequiredTopics = practiceTopics,
+            completedTopicsForRevision = completedTopics,
+            allTopicOptions = allTopicOptions,
+            examCountdowns = examDisplays
         )
     }.stateIn(
         scope = viewModelScope,
@@ -234,19 +237,23 @@ class PlannerViewModel(
     )
 
     fun selectSection(section: PlannerSection) {
-        controls.update { it.copy(selectedSection = section) }
+        controlState.update { it.copy(section = section) }
     }
 
     fun selectDate(epochDay: Long) {
-        controls.update { it.copy(selectedEpochDay = epochDay) }
+        controlState.update { it.copy(selectedDateEpochDay = epochDay) }
     }
 
-    fun toggleCalendarMode() {
-        controls.update { it.copy(isCalendarMode = !it.isCalendarMode) }
+    fun shiftWeek(deltaDays: Long) {
+        controlState.update { it.copy(selectedDateEpochDay = it.selectedDateEpochDay + deltaDays) }
     }
 
-    fun toggleShowPreviousTasks() {
-        controls.update { it.copy(showPreviousTasks = !it.showPreviousTasks) }
+    fun toggleCalendarMode(calendarMode: Boolean) {
+        controlState.update { it.copy(isCalendarMode = calendarMode) }
+    }
+
+    fun toggleShowPastTasks() {
+        controlState.update { it.copy(showPastTasks = !it.showPastTasks) }
     }
 
     fun addStudyTask(
@@ -255,21 +262,27 @@ class PlannerViewModel(
         linkedTopicId: Long?,
         targetEpochDay: Long,
         isWeeklyGoal: Boolean,
-        reminderMillis: Long?,
-        onCreated: (Long) -> Unit = {}
+        reminderDelayMinutes: Long?,
+        onTaskInserted: (Long) -> Unit = {}
     ) {
-        if (title.isBlank()) return
+        if (title.isBlank() || journeyId <= 0) return
         viewModelScope.launch {
-            val id = repository.addStudyTask(
-                journeyId = journeyId,
-                title = title.trim(),
-                notes = notes.trim(),
-                linkedTopicId = linkedTopicId,
-                targetEpochDay = targetEpochDay,
-                isWeeklyGoal = isWeeklyGoal,
-                reminderTimeMillis = reminderMillis
+            val reminderMillis = reminderDelayMinutes?.let {
+                System.currentTimeMillis() + it * 60_000L
+            }
+            val newId = repository.addStudyTask(
+                StudyTaskEntity(
+                    journeyId = journeyId,
+                    title = title.trim(),
+                    notes = notes.trim(),
+                    linkedTopicId = linkedTopicId,
+                    targetEpochDay = targetEpochDay,
+                    isWeeklyGoal = isWeeklyGoal,
+                    isCompleted = false,
+                    reminderTimeMillis = reminderMillis
+                )
             )
-            onCreated(id)
+            onTaskInserted(newId)
         }
     }
 
@@ -283,23 +296,25 @@ class PlannerViewModel(
         viewModelScope.launch { repository.deleteStudyTask(task) }
     }
 
-    fun scheduleRevisionIntervals(
-        topicId: Long,
-        intervalsDays: List<Int>,
-        onScheduled: () -> Unit = {}
-    ) {
-        if (intervalsDays.isEmpty()) return
+    fun scheduleDefaultSpacedRevisions(topicId: Long) {
+        if (journeyId <= 0) return
         viewModelScope.launch {
-            val today = LocalDate.now().toEpochDay()
-            intervalsDays.distinct().filter { it >= 0 }.forEach { days ->
-                repository.addRevisionSchedule(
-                    journeyId = journeyId,
-                    topicId = topicId,
-                    intervalDays = days,
-                    dueEpochDay = today + days
-                )
-            }
-            onScheduled()
+            repository.scheduleSpacedRevisions(
+                journeyId = journeyId,
+                topicId = topicId,
+                intervals = listOf(1, 3, 7, 14, 30)
+            )
+        }
+    }
+
+    fun scheduleCustomRevision(topicId: Long, intervalDays: Int) {
+        if (journeyId <= 0 || intervalDays <= 0) return
+        viewModelScope.launch {
+            repository.scheduleSpacedRevisions(
+                journeyId = journeyId,
+                topicId = topicId,
+                intervals = listOf(intervalDays)
+            )
         }
     }
 
@@ -310,18 +325,18 @@ class PlannerViewModel(
     }
 
     fun deleteRevision(revision: RevisionScheduleEntity) {
-        viewModelScope.launch { repository.deleteRevisionSchedule(revision) }
+        viewModelScope.launch { repository.deleteRevision(revision) }
     }
 
     fun addExamCountdown(examName: String, examEpochDay: Long) {
-        if (examName.isBlank()) return
+        if (examName.isBlank() || journeyId <= 0) return
         viewModelScope.launch {
             repository.addExamCountdown(journeyId, examName.trim(), examEpochDay)
         }
     }
 
-    fun deleteExamCountdown(countdown: ExamCountdownEntity) {
-        viewModelScope.launch { repository.deleteExamCountdown(countdown) }
+    fun deleteExamCountdown(exam: ExamCountdownEntity) {
+        viewModelScope.launch { repository.deleteExamCountdown(exam) }
     }
 
     companion object {
