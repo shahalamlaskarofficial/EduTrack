@@ -37,12 +37,16 @@ jobs:
         run: gradle testDebugUnitTest --console=plain
 
       - name: Decode Optional Release Keystore
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         run: |
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/edutrack-release.jks"
-          echo "KEYSTORE_PATH=$RUNNER_TEMP/edutrack-release.jks" >> "$GITHUB_ENV"
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/edutrack-release.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/edutrack-release.jks" >> "$GITHUB_ENV"
+            echo "Using permanent release keystore."
+          else
+            echo "No release keystore secret set yet; using temporary debug key."
+          fi
 
       - name: Build Optimized Release APK
         env:
@@ -52,12 +56,12 @@ jobs:
         run: gradle assembleRelease --console=plain
 
       - name: Rename Release APK
-        run: cp app/build/outputs/apk/release/app-release.apk EduTrack-v1.0.0-build.${{ github.run_number }}.apk
+        run: cp app/build/outputs/apk/release/app-release.apk EduTrack-v1.0.1-build.${{ github.run_number }}.apk
 
       - name: Publish Release APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-b${{ github.run_number }}
-          name: EduTrack v1.0.0 (Build #${{ github.run_number }})
+          tag_name: v1.0.1-b${{ github.run_number }}
+          name: EduTrack v1.0.1 (Build #${{ github.run_number }})
           body: "Production R8-optimized EduTrack Android Release APK. Verified with automated unit tests."
-          files: EduTrack-v1.0.0-build.${{ github.run_number }}.apk
+          files: EduTrack-v1.0.1-build.${{ github.run_number }}.apk
