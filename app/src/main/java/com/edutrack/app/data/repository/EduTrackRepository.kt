@@ -46,8 +46,14 @@ class EduTrackRepository(
     fun observeExamCountdowns(journeyId: Long): Flow<List<ExamCountdownEntity>> =
         dao.observeExamCountdowns(journeyId)
 
+    fun observeAllTasks(journeyId: Long): Flow<List<StudyTaskEntity>> =
+        dao.observeAllTasks(journeyId)
+
     fun observeTasksForDay(journeyId: Long, epochDay: Long): Flow<List<StudyTaskEntity>> =
         dao.observeTasksForDay(journeyId, epochDay)
+
+    fun observeAllRevisions(journeyId: Long): Flow<List<RevisionScheduleEntity>> =
+        dao.observeAllRevisions(journeyId)
 
     fun observeDueRevisions(journeyId: Long, upToEpochDay: Long): Flow<List<RevisionScheduleEntity>> =
         dao.observeDueRevisions(journeyId, upToEpochDay)
@@ -151,7 +157,54 @@ class EduTrackRepository(
         evaluateAchievements(journeyId)
     }
 
+    // Study Planner
+    suspend fun addStudyTask(task: StudyTaskEntity): Long = dao.insertStudyTask(task)
+
     suspend fun updateStudyTask(task: StudyTaskEntity) = dao.updateStudyTask(task)
+
+    suspend fun deleteStudyTask(task: StudyTaskEntity) = dao.deleteStudyTask(task)
+
+    // Revision Centre (never mutates original syllabus completion status)
+    suspend fun scheduleSpacedRevisions(journeyId: Long, topicId: Long, intervals: List<Int>) {
+        val today = LocalDate.now()
+        intervals.forEach { days ->
+            dao.insertRevisionSchedule(
+                RevisionScheduleEntity(
+                    journeyId = journeyId,
+                    topicId = topicId,
+                    intervalDays = days,
+                    dueEpochDay = today.plusDays(days.toLong()).toEpochDay(),
+                    isCompleted = false
+                )
+            )
+        }
+    }
+
+    suspend fun completeRevision(revision: RevisionScheduleEntity) {
+        dao.updateRevisionSchedule(
+            revision.copy(
+                isCompleted = true,
+                completedAtMillis = System.currentTimeMillis()
+            )
+        )
+        recordStudyActivity(journeyId = revision.journeyId, topicsDelta = 0, revisionsDelta = 1)
+        evaluateAchievements(revision.journeyId)
+    }
+
+    suspend fun deleteRevision(revision: RevisionScheduleEntity) = dao.deleteRevisionSchedule(revision)
+
+    // Exam Countdowns
+    suspend fun addExamCountdown(journeyId: Long, examName: String, examEpochDay: Long): Long {
+        return dao.insertExamCountdown(
+            ExamCountdownEntity(
+                journeyId = journeyId,
+                examName = examName,
+                examEpochDay = examEpochDay
+            )
+        )
+    }
+
+    suspend fun deleteExamCountdown(exam: ExamCountdownEntity) = dao.deleteExamCountdown(exam)
 
     private suspend fun recordStudyActivity(journeyId: Long, topicsDelta: Int, revisionsDelta: Int) {
         val today = LocalDate.now().toEpochDay()
