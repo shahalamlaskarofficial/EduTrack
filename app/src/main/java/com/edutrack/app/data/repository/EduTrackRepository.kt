@@ -70,8 +70,8 @@ class EduTrackRepository(
 
     fun observeStudySessions(journeyId: Long): Flow<List<StudySessionEntity>> =
         dao.observeStudySessions(journeyId)
+    suspend fun setTutorialSeen(seen: Boolean) = prefs.setTutorialSeen(seen)(
 
-    suspend fun createAcademicJourney(
         category: AcademicCategory,
         boardOrExam: String,
         classOrLevel: String,
