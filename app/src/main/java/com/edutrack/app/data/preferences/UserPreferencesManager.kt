@@ -17,7 +17,8 @@ data class AppPreferences(
     val activeJourneyId: Long = -1L,
     val themePreference: ThemePreference = ThemePreference.DARK,
     val notificationsEnabled: Boolean = true,
-    val studentName: String = ""
+    val studentName: String = "",
+    val tutorialSeen: Boolean = false
 )
 
 class UserPreferencesManager(private val context: Context) {
@@ -28,6 +29,7 @@ class UserPreferencesManager(private val context: Context) {
         val THEME_PREFERENCE = stringPreferencesKey("theme_preference")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val STUDENT_NAME = stringPreferencesKey("student_name")
+        val TUTORIAL_SEEN = booleanPreferencesKey("tutorial_seen")
     }
 
     val preferencesFlow: Flow<AppPreferences> = context.dataStore.data.map { prefs ->
@@ -39,7 +41,8 @@ class UserPreferencesManager(private val context: Context) {
             activeJourneyId = prefs[Keys.ACTIVE_JOURNEY_ID] ?: -1L,
             themePreference = theme,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
-            studentName = prefs[Keys.STUDENT_NAME] ?: ""
+            studentName = prefs[Keys.STUDENT_NAME] ?: "",
+            tutorialSeen = prefs[Keys.TUTORIAL_SEEN] ?: false
         )
     }
 
@@ -71,6 +74,12 @@ class UserPreferencesManager(private val context: Context) {
     suspend fun setStudentName(name: String) {
         context.dataStore.edit { prefs ->
             prefs[Keys.STUDENT_NAME] = name.trim()
+        }
+    }
+
+    suspend fun setTutorialSeen(seen: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.TUTORIAL_SEEN] = seen
         }
     }
 }
