@@ -1,12 +1,8 @@
 package com.edutrack.app.ui.planner
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,25 +16,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -47,14 +41,12 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -62,253 +54,196 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.edutrack.app.notifications.ReminderScheduler
+import com.edutrack.app.notifications.StudyReminderWorker
 import com.edutrack.app.ui.theme.EduBlue
 import com.edutrack.app.ui.theme.SuccessGreen
 import com.edutrack.app.ui.theme.WarningAmber
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlannerScreen(viewModel: PlannerViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var showAddTaskDialog by remember { mutableStateOf(false) }
-    var showAddRevisionDialog by remember { mutableStateOf(false) }
-    var preselectedTopicForRevision by remember { mutableStateOf<TopicOption?>(null) }
-    var showAddCountdownDialog by remember { mutableStateOf(false) }
+    var showScheduleRevisionDialog by remember { mutableStateOf(false) }
+    var preselectedTopicForRevision by remember { mutableStateOf<TopicOptionItem?>(null) }
+    var showAddExamDialog by remember { mutableStateOf(false) }
 
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { /* User decision respected gracefully */ }
-
-    fun ensureNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    when (state.selectedSection) {
-                        PlannerSection.TASKS -> showAddTaskDialog = true
-                        PlannerSection.REVISION -> {
-                            preselectedTopicForRevision = null
-                            showAddRevisionDialog = true
-                        }
-                        PlannerSection.EXAMS -> showAddCountdownDialog = true
-                    }
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add")
-            }
-        }
-    ) { innerPadding ->
-        Column(
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Segmented Section Bar: Planner | Revision | Countdowns
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Segmented Section Bar: Study Planner | Revision | Countdowns
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                PlannerSection.entries.forEach { sec ->
-                    val selected = state.selectedSection == sec
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            1.dp,
-                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { viewModel.selectSection(sec) }
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = sec.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+            PlannerSection.entries.forEach { sec ->
+                val selected = state.section == sec
+                val badge = when (sec) {
+                    PlannerSection.REVISION -> if (state.revisionsDueToday.isNotEmpty()) " (${state.revisionsDueToday.size})" else ""
+                    else -> ""
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { viewModel.selectSection(sec) }
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "${sec.label}$badge",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
                 }
             }
+        }
 
-            when (state.selectedSection) {
-                PlannerSection.TASKS -> TasksSectionView(
-                    state = state,
-                    onSelectDate = viewModel::selectDate,
-                    onToggleCalendarMode = viewModel::toggleCalendarMode,
-                    onTogglePrevious = viewModel::toggleShowPreviousTasks,
-                    onToggleTask = viewModel::toggleTaskCompleted,
-                    onDeleteTask = { item ->
-                        ReminderScheduler.cancelReminder(context, "task_${item.task.id}")
-                        viewModel.deleteTask(item.task)
-                    }
-                )
+        when (state.section) {
+            PlannerSection.PLANNER -> StudyPlannerTab(
+                state = state,
+                onSelectDate = viewModel::selectDate,
+                onShiftWeek = viewModel::shiftWeek,
+                onToggleCalendar = viewModel::toggleCalendarMode,
+                onTogglePastTasks = viewModel::toggleShowPastTasks,
+                onAddTask = { showAddTaskDialog = true },
+                onToggleTask = viewModel::toggleTaskCompleted,
+                onDeleteTask = viewModel::deleteTask
+            )
 
-                PlannerSection.REVISION -> RevisionSectionView(
-                    state = state,
-                    onCompleteRevision = { item -> viewModel.completeRevision(item.revision) },
-                    onDeleteRevision = { item -> viewModel.deleteRevision(item.revision) },
-                    onScheduleForTopic = { opt ->
-                        preselectedTopicForRevision = opt
-                        showAddRevisionDialog = true
-                    }
-                )
+            PlannerSection.REVISION -> RevisionCentreTab(
+                state = state,
+                onScheduleNew = {
+                    preselectedTopicForRevision = null
+                    showScheduleRevisionDialog = true
+                },
+                onScheduleForTopic = { topicOpt ->
+                    preselectedTopicForRevision = topicOpt
+                    showScheduleRevisionDialog = true
+                },
+                onCompleteRevision = viewModel::completeRevision,
+                onDeleteRevision = viewModel::deleteRevision
+            )
 
-                PlannerSection.EXAMS -> CountdownSectionView(
-                    countdowns = state.countdowns,
-                    onAddClick = { showAddCountdownDialog = true },
-                    onDeleteCountdown = { cd -> viewModel.deleteExamCountdown(cd.entity) }
-                )
-            }
+            PlannerSection.EXAMS -> ExamCountdownTab(
+                exams = state.examCountdowns,
+                onAddExam = { showAddExamDialog = true },
+                onDeleteExam = viewModel::deleteExamCountdown
+            )
         }
     }
 
     if (showAddTaskDialog) {
-        AddTaskDialog(
-            initialEpochDay = state.selectedEpochDay,
-            topicOptions = state.allTopicsForLinking,
+        AddStudyTaskDialog(
+            initialEpochDay = state.selectedDateEpochDay,
+            topicOptions = state.allTopicOptions,
             onDismiss = { showAddTaskDialog = false },
-            onRequestNotificationPermission = ::ensureNotificationPermission,
-            onSave = { title, notes, topicId, epochDay, isWeekly, enableReminder ->
-                val reminderMillis = if (enableReminder) {
-                    val targetDate = LocalDate.ofEpochDay(epochDay)
-                    val trigger = LocalDateTime.of(targetDate, LocalTime.of(9, 0))
-                        .atZone(ZoneId.systemDefault())
-                        .toInstant()
-                        .toEpochMilli()
-                    if (trigger > System.currentTimeMillis()) trigger else System.currentTimeMillis() + 60_000L
-                } else null
-
+            onConfirm = { title, notes, linkedTopicId, targetDay, isWeekly, reminderMinutes ->
                 viewModel.addStudyTask(
                     title = title,
                     notes = notes,
-                    linkedTopicId = topicId,
-                    targetEpochDay = epochDay,
+                    linkedTopicId = linkedTopicId,
+                    targetEpochDay = targetDay,
                     isWeeklyGoal = isWeekly,
-                    reminderMillis = reminderMillis
-                ) { taskId ->
-                    if (reminderMillis != null) {
-                        ReminderScheduler.scheduleOneTimeReminder(
-                            context = context,
-                            uniqueKey = "task_$taskId",
-                            title = "Study Mission Reminder",
-                            body = title,
-                            triggerAtMillis = reminderMillis,
-                            notificationId = (3000 + taskId).toInt()
-                        )
+                    reminderDelayMinutes = reminderMinutes,
+                    onTaskInserted = { insertedId ->
+                        if (reminderMinutes != null) {
+                            StudyReminderWorker.scheduleTaskReminder(
+                                context = context,
+                                taskId = insertedId,
+                                title = title,
+                                delayMinutes = reminderMinutes
+                            )
+                        }
                     }
-                }
+                )
                 showAddTaskDialog = false
             }
         )
     }
 
-    if (showAddRevisionDialog) {
+    if (showScheduleRevisionDialog) {
+        val candidateTopics = if (state.completedTopicsForRevision.isNotEmpty()) {
+            state.completedTopicsForRevision
+        } else {
+            state.allTopicOptions
+        }
         ScheduleRevisionDialog(
+            topics = candidateTopics,
             preselected = preselectedTopicForRevision,
-            availableTopics = if (state.completedTopicsForRevision.isNotEmpty()) {
-                state.completedTopicsForRevision
-            } else {
-                state.allTopicsForLinking
+            hasCompletedTopics = state.completedTopicsForRevision.isNotEmpty(),
+            onDismiss = { showScheduleRevisionDialog = false },
+            onScheduleFullCycle = { topicId ->
+                viewModel.scheduleDefaultSpacedRevisions(topicId)
+                showScheduleRevisionDialog = false
             },
-            onDismiss = { showAddRevisionDialog = false },
-            onSchedule = { topicOpt, intervals ->
-                ensureNotificationPermission()
-                viewModel.scheduleRevisionIntervals(topicOpt.topic.id, intervals) {
-                    val firstDelayDays = intervals.minOrNull() ?: 1
-                    val triggerAt = LocalDateTime.of(LocalDate.now().plusDays(firstDelayDays.toLong()), LocalTime.of(9, 0))
-                        .atZone(ZoneId.systemDefault())
-                        .toInstant()
-                        .toEpochMilli()
-                    ReminderScheduler.scheduleOneTimeReminder(
-                        context = context,
-                        uniqueKey = "rev_${topicOpt.topic.id}_$firstDelayDays",
-                        title = "Revision Due: ${topicOpt.topic.title}",
-                        body = "${topicOpt.subjectName} • ${topicOpt.chapterTitle}",
-                        triggerAtMillis = triggerAt,
-                        notificationId = (5000 + topicOpt.topic.id).toInt()
-                    )
-                }
-                showAddRevisionDialog = false
+            onScheduleCustom = { topicId, days ->
+                viewModel.scheduleCustomRevision(topicId, days)
+                showScheduleRevisionDialog = false
             }
         )
     }
 
-    if (showAddCountdownDialog) {
-        AddCountdownDialog(
-            onDismiss = { showAddCountdownDialog = false },
-            onSave = { name, epochDay ->
+    if (showAddExamDialog) {
+        AddExamCountdownDialog(
+            onDismiss = { showAddExamDialog = false },
+            onConfirm = { name, epochDay ->
                 viewModel.addExamCountdown(name, epochDay)
-                showAddCountdownDialog = false
+                showAddExamDialog = false
             }
         )
     }
 }
 
 @Composable
-private fun TasksSectionView(
+private fun StudyPlannerTab(
     state: PlannerUiState,
     onSelectDate: (Long) -> Unit,
-    onToggleCalendarMode: () -> Unit,
-    onTogglePrevious: () -> Unit,
+    onShiftWeek: (Long) -> Unit,
+    onToggleCalendar: (Boolean) -> Unit,
+    onTogglePastTasks: () -> Unit,
+    onAddTask: () -> Unit,
     onToggleTask: (com.edutrack.app.data.local.StudyTaskEntity) -> Unit,
-    onDeleteTask: (TaskWithTopic) -> Unit
+    onDeleteTask: (com.edutrack.app.data.local.StudyTaskEntity) -> Unit
 ) {
-    val today = remember { LocalDate.now() }
-    val weekDates = remember { (-2L..11L).map { today.plusDays(it) } }
-    val dateFmt = remember { DateTimeFormatter.ofPattern("dd MMM") }
+    val selectedDate = LocalDate.ofEpochDay(state.selectedDateEpochDay)
+    val monthFmt = remember { DateTimeFormatter.ofPattern("MMMM yyyy") }
+    val dayFmt = remember { DateTimeFormatter.ofPattern("dd MMM") }
+    val startOfWeek = selectedDate.minusDays((selectedDate.dayOfWeek.value - 1).toLong())
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(top = 6.dp, bottom = 88.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)
     ) {
-        // View Toggle Row (Calendar vs List + Jump to Today)
+        // Toolbar: Calendar/List toggle + Add Mission button
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -318,140 +253,170 @@ private fun TasksSectionView(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = state.isCalendarMode,
-                        onClick = { if (!state.isCalendarMode) onToggleCalendarMode() },
+                        onClick = { onToggleCalendar(true) },
                         label = { Text("Calendar") },
-                        leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(16.dp)) }
                     )
                     FilterChip(
                         selected = !state.isCalendarMode,
-                        onClick = { if (state.isCalendarMode) onToggleCalendarMode() },
-                        label = { Text("List View") },
-                        leadingIcon = { Icon(Icons.Rounded.Checklist, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        onClick = { onToggleCalendar(false) },
+                        label = { Text("List") },
+                        leadingIcon = { Icon(Icons.Rounded.ViewList, null, Modifier.size(16.dp)) }
                     )
                 }
-                TextButton(onClick = { onSelectDate(today.toEpochDay()) }) {
-                    Icon(Icons.Rounded.Today, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Today")
+                Button(onClick = onAddTask, shape = RoundedCornerShape(12.dp)) {
+                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Add Task")
                 }
             }
         }
 
-        // Interactive Date Strip in Calendar Mode
+        // Interactive 7-day Calendar Strip
         if (state.isCalendarMode) {
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(weekDates, key = { it.toEpochDay() }) { date ->
-                        val epoch = date.toEpochDay()
-                        val selected = epoch == state.selectedEpochDay
-                        val isToday = date == today
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(
-                                1.dp,
-                                when {
-                                    selected -> MaterialTheme.colorScheme.primary
-                                    isToday -> EduBlue.copy(alpha = 0.6f)
-                                    else -> MaterialTheme.colorScheme.outline
-                                }
-                            ),
-                            modifier = Modifier
-                                .width(56.dp)
-                                .clickable { onSelectDate(epoch) }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "${date.dayOfMonth}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                )
+                            IconButton(onClick = { onShiftWeek(-7) }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous Week")
+                            }
+                            Text(
+                                text = selectedDate.format(monthFmt),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            IconButton(onClick = { onShiftWeek(7) }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = "Next Week")
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            (0..6).forEach { offset ->
+                                val d = startOfWeek.plusDays(offset.toLong())
+                                val epoch = d.toEpochDay()
+                                val isSelected = epoch == state.selectedDateEpochDay
+                                val isToday = epoch == LocalDate.now().toEpochDay()
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            when {
+                                                isSelected -> MaterialTheme.colorScheme.primary
+                                                isToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                                else -> MaterialTheme.colorScheme.surface
+                                            }
+                                        )
+                                        .clickable { onSelectDate(epoch) }
+                                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(2),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "${d.dayOfMonth}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        // Daily Study Missions
-        val activeDaily = if (state.isCalendarMode) state.dailyTasksForSelectedDate else state.allPendingDailyTasks
-        item {
-            val selectedDateLabel = LocalDate.ofEpochDay(state.selectedEpochDay).format(dateFmt)
-            Text(
-                text = if (state.isCalendarMode) "Daily Missions ($selectedDateLabel)" else "Upcoming Daily Missions",
-                style = MaterialTheme.typography.titleMedium
-            )
-        }
-
-        if (activeDaily.isEmpty()) {
             item {
-                EmptyPlannerCard("No study missions here yet. Tap + to add a daily mission or link a syllabus topic.")
-            }
-        } else {
-            items(activeDaily, key = { "daily_${it.task.id}" }) { item ->
-                TaskCard(
-                    item = item,
-                    showDate = !state.isCalendarMode,
-                    onToggle = { onToggleTask(item.task) },
-                    onDelete = { onDeleteTask(item) }
+                Text(
+                    text = "Missions for ${selectedDate.format(dayFmt)}",
+                    style = MaterialTheme.typography.titleMedium
                 )
             }
+
+            if (state.dailyTasksForSelectedDate.isEmpty()) {
+                item {
+                    SimpleEmptyCard("No study missions scheduled for ${selectedDate.format(dayFmt)}. Tap \"Add Task\" to plan your session.")
+                }
+            } else {
+                items(state.dailyTasksForSelectedDate, key = { "day_${it.task.id}" }) { item ->
+                    StudyTaskCard(
+                        item = item,
+                        showDate = false,
+                        onToggle = { onToggleTask(item.task) },
+                        onDelete = { onDeleteTask(item.task) }
+                    )
+                }
+            }
+        } else {
+            item {
+                Text("Upcoming Study Missions", style = MaterialTheme.typography.titleMedium)
+            }
+            if (state.allUpcomingTasks.isEmpty()) {
+                item {
+                    SimpleEmptyCard("No upcoming missions yet. Add a daily mission linked to any syllabus topic or create a custom task.")
+                }
+            } else {
+                items(state.allUpcomingTasks, key = { "up_${it.task.id}" }) { item ->
+                    StudyTaskCard(
+                        item = item,
+                        showDate = true,
+                        onToggle = { onToggleTask(item.task) },
+                        onDelete = { onDeleteTask(item.task) }
+                    )
+                }
+            }
         }
 
-        // Weekly Goals
+        // Weekly Goals Section
         item {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text("Weekly Goals (${state.weeklyGoals.size})", style = MaterialTheme.typography.titleMedium)
         }
         if (state.weeklyGoals.isEmpty()) {
             item {
-                EmptyPlannerCard("No weekly goals set. Tap + and switch on \"Weekly Goal\" to track larger weekly targets.")
+                SimpleEmptyCard("No weekly goals yet. Toggle \"Weekly Goal\" when adding a task to track big weekly targets.")
             }
         } else {
-            items(state.weeklyGoals, key = { "weekly_${it.task.id}" }) { item ->
-                TaskCard(
+            items(state.weeklyGoals, key = { "wk_${it.task.id}" }) { item ->
+                StudyTaskCard(
                     item = item,
                     showDate = true,
                     onToggle = { onToggleTask(item.task) },
-                    onDelete = { onDeleteTask(item) }
+                    onDelete = { onDeleteTask(item.task) }
                 )
             }
         }
 
-        // Previous & Completed Tasks
-        if (state.previousTasks.isNotEmpty()) {
+        // Previous Tasks Toggle
+        if (state.pastTasks.isNotEmpty()) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Previous & Completed (${state.previousTasks.size})",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    TextButton(onClick = onTogglePrevious) {
-                        Text(if (state.showPreviousTasks) "Hide" else "Show")
-                    }
+                TextButton(onClick = onTogglePastTasks) {
+                    Icon(Icons.Rounded.History, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (state.showPastTasks) "Hide Previous Tasks (${state.pastTasks.size})" else "View Previous Tasks (${state.pastTasks.size})")
                 }
             }
-            if (state.showPreviousTasks) {
-                items(state.previousTasks, key = { "prev_${it.task.id}" }) { item ->
-                    TaskCard(
+            if (state.showPastTasks) {
+                items(state.pastTasks, key = { "past_${it.task.id}" }) { item ->
+                    StudyTaskCard(
                         item = item,
                         showDate = true,
                         onToggle = { onToggleTask(item.task) },
-                        onDelete = { onDeleteTask(item) }
+                        onDelete = { onDeleteTask(item.task) }
                     )
                 }
             }
@@ -460,8 +425,8 @@ private fun TasksSectionView(
 }
 
 @Composable
-private fun TaskCard(
-    item: TaskWithTopic,
+private fun StudyTaskCard(
+    item: TaskDisplayItem,
     showDate: Boolean,
     onToggle: () -> Unit,
     onDelete: () -> Unit
@@ -479,7 +444,7 @@ private fun TaskCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(checked = item.task.isCompleted, onCheckedChange = { onToggle() })
@@ -489,6 +454,19 @@ private fun TaskCard(
                     style = MaterialTheme.typography.titleMedium,
                     textDecoration = if (item.task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                 )
+                if (item.linkedTopicLabel != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Link, null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = item.linkedTopicLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
                 if (item.task.notes.isNotBlank()) {
                     Text(
                         text = item.task.notes,
@@ -498,75 +476,50 @@ private fun TaskCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Row(
-                    modifier = Modifier.padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (showDate) {
-                        Text(
-                            text = LocalDate.ofEpochDay(item.task.targetEpochDay).format(dateFmt),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    if (!item.linkedTopicTitle.isNullOrBlank()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Rounded.Link,
-                                contentDescription = null,
-                                tint = EduBlue,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
+                if (showDate || item.task.reminderTimeMillis != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (showDate) {
                             Text(
-                                text = item.linkedTopicTitle,
+                                text = LocalDate.ofEpochDay(item.task.targetEpochDay).format(dateFmt),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = EduBlue,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    }
-                    if (item.task.reminderTimeMillis != null && !item.task.isCompleted) {
-                        Icon(
-                            Icons.Rounded.NotificationsActive,
-                            contentDescription = "Reminder Active",
-                            tint = WarningAmber,
-                            modifier = Modifier.size(14.dp)
-                        )
+                        if (item.task.reminderTimeMillis != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Alarm, null, Modifier.size(12.dp), tint = WarningAmber)
+                                Spacer(Modifier.width(3.dp))
+                                Text("Reminder set", style = MaterialTheme.typography.labelMedium, color = WarningAmber)
+                            }
+                        }
                     }
                 }
             }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Rounded.Delete,
-                    contentDescription = "Delete Task",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+            IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Rounded.Delete, contentDescription = "Delete Task", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }
     }
 }
 
 @Composable
-private fun RevisionSectionView(
+private fun RevisionCentreTab(
     state: PlannerUiState,
-    onCompleteRevision: (RevisionItemUi) -> Unit,
-    onDeleteRevision: (RevisionItemUi) -> Unit,
-    onScheduleForTopic: (TopicOption) -> Unit
+    onScheduleNew: () -> Unit,
+    onScheduleForTopic: (TopicOptionItem) -> Unit,
+    onCompleteRevision: (com.edutrack.app.data.local.RevisionScheduleEntity) -> Unit,
+    onDeleteRevision: (com.edutrack.app.data.local.RevisionScheduleEntity) -> Unit
 ) {
-    val dateFmt = remember { DateTimeFormatter.ofPattern("dd MMM yyyy") }
-
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(top = 6.dp, bottom = 88.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)
     ) {
-        // Summary Strip
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -578,44 +531,65 @@ private fun RevisionSectionView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceAround
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RevisionStatColumn("${state.dueRevisions.size}", "Due Today", WarningAmber)
-                    RevisionStatColumn("${state.upcomingRevisions.size}", "Upcoming", EduBlue)
-                    RevisionStatColumn("${state.completedRevisions.size}", "Completed", SuccessGreen)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Spaced Repetition Engine", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "1 • 3 • 7 • 14 • 30 day cycles. Completing revisions never alters syllabus status.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Button(onClick = onScheduleNew, shape = RoundedCornerShape(12.dp)) {
+                        Icon(Icons.Rounded.Add, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Schedule")
+                    }
                 }
             }
         }
 
-        // Due Today
-        item { Text("Revision Due Today (${state.dueRevisions.size})", style = MaterialTheme.typography.titleMedium) }
-        if (state.dueRevisions.isEmpty()) {
-            item {
-                EmptyPlannerCard("No revisions due today. Tap + to schedule 1 / 3 / 7 / 14 / 30-day spaced repetition for completed topics.")
-            }
+        // Due Today / Overdue
+        item {
+            Text("Revision Due Today (${state.revisionsDueToday.size})", style = MaterialTheme.typography.titleMedium)
+        }
+        if (state.revisionsDueToday.isEmpty()) {
+            item { SimpleEmptyCard("All caught up! No revisions due today.") }
         } else {
-            items(state.dueRevisions, key = { "due_${it.revision.id}" }) { item ->
+            items(state.revisionsDueToday, key = { "due_${it.revision.id}" }) { item ->
                 RevisionCard(
                     item = item,
-                    dateLabel = if (item.daysFromToday < 0) "${-item.daysFromToday}d overdue" else "Due Today",
-                    accentColor = WarningAmber,
-                    showCompleteButton = true,
-                    onComplete = { onCompleteRevision(item) },
-                    onDelete = { onDeleteRevision(item) }
+                    onComplete = { onCompleteRevision(item.revision) },
+                    onDelete = { onDeleteRevision(item.revision) }
                 )
             }
         }
 
-        // Topics Needing Additional Practice
-        if (state.practiceTopics.isNotEmpty()) {
-            item {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Needs Additional Practice (${state.practiceTopics.size})",
-                    style = MaterialTheme.typography.titleMedium
+        // Upcoming Revisions
+        item {
+            Text("Upcoming Revisions (${state.upcomingRevisions.size})", style = MaterialTheme.typography.titleMedium)
+        }
+        if (state.upcomingRevisions.isEmpty()) {
+            item { SimpleEmptyCard("No upcoming revisions scheduled. Tap \"Schedule\" to add a 1/3/7/14/30-day cycle for any completed topic.") }
+        } else {
+            items(state.upcomingRevisions, key = { "uprev_${it.revision.id}" }) { item ->
+                RevisionCard(
+                    item = item,
+                    onComplete = { onCompleteRevision(item.revision) },
+                    onDelete = { onDeleteRevision(item.revision) }
                 )
             }
-            items(state.practiceTopics, key = { "prac_${it.topic.id}" }) { opt ->
+        }
+
+        // Topics Needing Additional Practice (REVISION_REQUIRED in Syllabus)
+        if (state.practiceRequiredTopics.isNotEmpty()) {
+            item {
+                Text("Needs Additional Practice (${state.practiceRequiredTopics.size})", style = MaterialTheme.typography.titleMedium)
+            }
+            items(state.practiceRequiredTopics, key = { "prac_${it.topic.id}" }) { opt ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -626,63 +600,37 @@ private fun RevisionSectionView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(opt.topic.title, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "${opt.subjectName} • ${opt.chapterTitle}",
+                                "${opt.subjectName} • ${opt.chapterTitle}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        AssistChip(
-                            onClick = { onScheduleForTopic(opt) },
-                            label = { Text("Schedule") },
-                            leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        )
+                        TextButton(onClick = { onScheduleForTopic(opt) }) {
+                            Text("Schedule")
+                        }
                     }
                 }
-            }
-        }
-
-        // Upcoming Revisions
-        if (state.upcomingRevisions.isNotEmpty()) {
-            item {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("Upcoming Revisions (${state.upcomingRevisions.size})", style = MaterialTheme.typography.titleMedium)
-            }
-            items(state.upcomingRevisions, key = { "up_${it.revision.id}" }) { item ->
-                val dateStr = LocalDate.ofEpochDay(item.revision.dueEpochDay).format(dateFmt)
-                RevisionCard(
-                    item = item,
-                    dateLabel = "In ${item.daysFromToday}d ($dateStr)",
-                    accentColor = EduBlue,
-                    showCompleteButton = true,
-                    onComplete = { onCompleteRevision(item) },
-                    onDelete = { onDeleteRevision(item) }
-                )
             }
         }
 
         // Completed Revisions
         if (state.completedRevisions.isNotEmpty()) {
             item {
-                Spacer(modifier = Modifier.height(4.dp))
                 Text("Completed Revisions (${state.completedRevisions.size})", style = MaterialTheme.typography.titleMedium)
             }
-            items(state.completedRevisions, key = { "done_${it.revision.id}" }) { item ->
+            items(state.completedRevisions.take(15), key = { "done_${it.revision.id}" }) { item ->
                 RevisionCard(
                     item = item,
-                    dateLabel = "Completed (${item.revision.intervalDays}d cycle)",
-                    accentColor = SuccessGreen,
-                    showCompleteButton = false,
-                    onComplete = {},
-                    onDelete = { onDeleteRevision(item) }
+                    onComplete = null,
+                    onDelete = { onDeleteRevision(item.revision) }
                 )
             }
         }
@@ -690,27 +638,29 @@ private fun RevisionSectionView(
 }
 
 @Composable
-private fun RevisionStatColumn(value: String, label: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.headlineMedium, color = color)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 private fun RevisionCard(
-    item: RevisionItemUi,
-    dateLabel: String,
-    accentColor: Color,
-    showCompleteButton: Boolean,
-    onComplete: () -> Unit,
+    item: RevisionDisplayItem,
+    onComplete: (() -> Unit)?,
     onDelete: () -> Unit
 ) {
+    val dateFmt = remember { DateTimeFormatter.ofPattern("dd MMM yyyy") }
+    val statusText = when {
+        item.revision.isCompleted -> "Completed • ${item.revision.intervalDays}d cycle"
+        item.daysFromToday < 0 -> "Overdue by ${-item.daysFromToday}d"
+        item.daysFromToday == 0L -> "Due Today • ${item.revision.intervalDays}d interval"
+        else -> "In ${item.daysFromToday}d (${LocalDate.ofEpochDay(item.revision.dueEpochDay).format(dateFmt)})"
+    }
+    val badgeColor = when {
+        item.revision.isCompleted -> SuccessGreen
+        item.daysFromToday <= 0 -> WarningAmber
+        else -> EduBlue
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
+        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.45f))
     ) {
         Row(
             modifier = Modifier
@@ -719,55 +669,34 @@ private fun RevisionCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = accentColor.copy(alpha = 0.16f)
-                    ) {
-                        Text(
-                            text = "${item.revision.intervalDays}d Interval",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = accentColor,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                    Text(dateLabel, style = MaterialTheme.typography.labelMedium, color = accentColor)
-                }
-                Spacer(modifier = Modifier.height(4.dp))
                 Text(item.topicTitle, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = "${item.subjectName} • ${item.chapterTitle}",
+                    "${item.subjectName} • ${item.chapterTitle}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(Modifier.height(4.dp))
+                Text(statusText, style = MaterialTheme.typography.labelMedium, color = badgeColor)
             }
-            if (showCompleteButton) {
+            if (onComplete != null) {
                 IconButton(onClick = onComplete) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = "Complete Revision", tint = SuccessGreen)
                 }
             }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Rounded.Delete,
-                    contentDescription = "Delete Revision",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
+            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Rounded.Delete, contentDescription = "Delete Revision", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }
     }
 }
 
 @Composable
-private fun CountdownSectionView(
-    countdowns: List<CountdownItemUi>,
-    onAddClick: () -> Unit,
-    onDeleteCountdown: (CountdownItemUi) -> Unit
+private fun ExamCountdownTab(
+    exams: List<ExamCountdownDisplay>,
+    onAddExam: () -> Unit,
+    onDeleteExam: (com.edutrack.app.data.local.ExamCountdownEntity) -> Unit
 ) {
     val dateFmt = remember { DateTimeFormatter.ofPattern("dd MMM yyyy") }
 
@@ -776,129 +705,94 @@ private fun CountdownSectionView(
             .fillMaxSize()
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 6.dp, bottom = 88.dp)
+        contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)
     ) {
-        if (countdowns.isEmpty()) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Examination Countdowns", style = MaterialTheme.typography.titleLarge)
+                Button(onClick = onAddExam, shape = RoundedCornerShape(12.dp)) {
+                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Add Exam")
+                }
+            }
+        }
+
+        if (exams.isEmpty()) {
             item {
+                SimpleEmptyCard("No examination dates added yet. Add your board, mock test, or entrance exam date to track your countdown.")
+            }
+        } else {
+            items(exams, key = { "ex_${it.entity.id}" }) { item ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
                 ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
-                        Text("No Exam Countdowns Yet", style = MaterialTheme.typography.titleLarge)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            "Add your Unit Tests, Pre-Boards, Practical Exams, Final Boards, or NEET/JEE dates to track days remaining alongside your live syllabus progress.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(onClick = onAddClick, shape = RoundedCornerShape(12.dp)) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Add Examination")
-                        }
-                    }
-                }
-            }
-        } else {
-            items(countdowns, key = { it.entity.id }) { cd ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Rounded.Schedule,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = LocalDate.ofEpochDay(cd.entity.examEpochDay).format(dateFmt),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(cd.entity.examName, style = MaterialTheme.typography.titleLarge)
+                                Text(item.entity.examName, style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    text = LocalDate.ofEpochDay(item.entity.examEpochDay).format(dateFmt),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (cd.daysRemaining <= 14) WarningAmber.copy(alpha = 0.16f)
-                                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         Text(
-                                            text = if (cd.daysRemaining >= 0) "${cd.daysRemaining}" else "0",
+                                            text = if (item.daysRemaining >= 0) "${item.daysRemaining}" else "0",
                                             style = MaterialTheme.typography.headlineMedium,
-                                            color = if (cd.daysRemaining <= 14) WarningAmber else MaterialTheme.colorScheme.primary
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                         Text(
-                                            text = if (cd.daysRemaining >= 0) "days left" else "passed",
+                                            text = if (item.daysRemaining >= 0) "days left" else "passed",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = if (cd.daysRemaining <= 14) WarningAmber else MaterialTheme.colorScheme.primary
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                 }
-                                IconButton(onClick = { onDeleteCountdown(cd) }) {
-                                    Icon(
-                                        Icons.Rounded.Delete,
-                                        contentDescription = "Delete Countdown",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                IconButton(onClick = { onDeleteExam(item.entity) }) {
+                                    Icon(Icons.Rounded.Delete, contentDescription = "Delete Exam", tint = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
                         LinearProgressIndicator(
-                            progress = { cd.syllabusPercent / 100f },
+                            progress = { item.overallPercent / 100f },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(7.dp)
                                 .clip(RoundedCornerShape(4.dp)),
-                            color = if (cd.syllabusPercent == 100) SuccessGreen else MaterialTheme.colorScheme.primary,
+                            color = if (item.overallPercent == 100) SuccessGreen else MaterialTheme.colorScheme.primary,
                             trackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
-
+                        Spacer(Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = "Syllabus: ${cd.syllabusPercent}%",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = "${cd.chaptersRemaining} chapters left",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "${cd.revisionsDueCount} rev. due",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (cd.revisionsDueCount > 0) WarningAmber else SuccessGreen
-                            )
+                            Text("Syllabus: ${item.overallPercent}%", style = MaterialTheme.typography.bodyMedium)
+                            Text("${item.chaptersRemaining} chapters left", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${item.pendingRevisions} revisions", style = MaterialTheme.typography.bodyMedium, color = WarningAmber)
                         }
                     }
                 }
@@ -907,53 +801,37 @@ private fun CountdownSectionView(
     }
 }
 
-@Composable
-private fun EmptyPlannerCard(message: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(16.dp)
-        )
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddTaskDialog(
+private fun AddStudyTaskDialog(
     initialEpochDay: Long,
-    topicOptions: List<TopicOption>,
+    topicOptions: List<TopicOptionItem>,
     onDismiss: () -> Unit,
-    onRequestNotificationPermission: () -> Unit,
-    onSave: (String, String, Long?, Long, Boolean, Boolean) -> Unit
+    onConfirm: (String, String, Long?, Long, Boolean, Long?) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
-    var selectedEpochDay by remember { mutableStateOf(initialEpochDay) }
+    var targetEpochDay by remember { mutableStateOf(initialEpochDay) }
     var isWeeklyGoal by remember { mutableStateOf(false) }
-    var enableReminder by remember { mutableStateOf(false) }
-    var linkedTopic by remember { mutableStateOf<TopicOption?>(null) }
+    var linkedTopic by remember { mutableStateOf<TopicOptionItem?>(null) }
+    var topicSearch by remember { mutableStateOf("") }
     var showTopicPicker by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var enableReminder by remember { mutableStateOf(false) }
+    var reminderDelayMin by remember { mutableStateOf("60") }
 
     val dateFmt = remember { DateTimeFormatter.ofPattern("dd MMM yyyy") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Study Task") },
+        title = { Text("New Study Mission") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Task / Mission Title") },
-                    placeholder = { Text("e.g., Solve 30 Electrostatics PYQs") },
+                    label = { Text("Mission Title") },
+                    placeholder = { Text("e.g., Solve 30 NCERT Physics numericals") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -961,33 +839,69 @@ private fun AddTaskDialog(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text("Notes (Optional)") },
-                    maxLines = 2,
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-
                 OutlinedButton(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Icon(Icons.Rounded.Event, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Target Date: ${LocalDate.ofEpochDay(selectedEpochDay).format(dateFmt)}")
+                    Icon(Icons.Rounded.Event, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Date: ${LocalDate.ofEpochDay(targetEpochDay).format(dateFmt)}")
+                }
+                OutlinedButton(
+                    onClick = { showTopicPicker = !showTopicPicker },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Rounded.Link, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = linkedTopic?.topic?.title ?: "Link Syllabus Topic (Optional)",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
-                if (topicOptions.isNotEmpty()) {
-                    OutlinedButton(
-                        onClick = { showTopicPicker = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = linkedTopic?.topic?.title ?: "Link Syllabus Topic (Optional)",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                if (showTopicPicker) {
+                    OutlinedTextField(
+                        value = topicSearch,
+                        onValueChange = { topicSearch = it },
+                        placeholder = { Text("Filter topics...") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    val filtered = remember(topicSearch, topicOptions) {
+                        if (topicSearch.isBlank()) topicOptions.take(5)
+                        else topicOptions.filter {
+                            it.topic.title.contains(topicSearch, ignoreCase = true) ||
+                                it.chapterTitle.contains(topicSearch, ignoreCase = true)
+                        }.take(5)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        filtered.forEach { opt ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        linkedTopic = opt
+                                        if (title.isBlank()) title = "Study: ${opt.topic.title}"
+                                        showTopicPicker = false
+                                    }
+                            ) {
+                                Text(
+                                    text = "${opt.subjectName} • ${opt.topic.title}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(8.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -1005,13 +919,16 @@ private fun AddTaskDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Local Reminder (9:00 AM)", style = MaterialTheme.typography.bodyMedium)
-                    Switch(
-                        checked = enableReminder,
-                        onCheckedChange = {
-                            enableReminder = it
-                            if (it) onRequestNotificationPermission()
-                        }
+                    Text("Local Reminder", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = enableReminder, onCheckedChange = { enableReminder = it })
+                }
+                if (enableReminder) {
+                    OutlinedTextField(
+                        value = reminderDelayMin,
+                        onValueChange = { reminderDelayMin = it.filter(Char::isDigit) },
+                        label = { Text("Remind after (minutes)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -1020,11 +937,14 @@ private fun AddTaskDialog(
             TextButton(
                 enabled = title.isNotBlank(),
                 onClick = {
-                    onSave(title, notes, linkedTopic?.topic?.id, selectedEpochDay, isWeeklyGoal, enableReminder)
+                    val delay = if (enableReminder) reminderDelayMin.toLongOrNull() ?: 60L else null
+                    onConfirm(title, notes, linkedTopic?.topic?.id, targetEpochDay, isWeeklyGoal, delay)
                 }
-            ) { Text("Save Task") }
+            ) { Text("Save") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
     )
 
     if (showDatePicker) {
@@ -1032,97 +952,86 @@ private fun AddTaskDialog(
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        pickerState.selectedDateMillis?.let { millis ->
-                            selectedEpochDay = Instant.ofEpochMilli(millis)
-                                .atZone(ZoneId.systemDefault())
-                                .toLocalDate()
-                                .toEpochDay()
-                        }
-                        showDatePicker = false
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        targetEpochDay = Instant.ofEpochMilli(millis)
+                            .atZone(ZoneId.systemDefault())
+                            .toLocalDate()
+                            .toEpochDay()
                     }
-                ) { Text("Set Date") }
+                    showDatePicker = false
+                }) { Text("Set") }
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
         ) { DatePicker(state = pickerState) }
-    }
-
-    if (showTopicPicker) {
-        TopicPickerDialog(
-            topics = topicOptions,
-            onDismiss = { showTopicPicker = false },
-            onSelect = { opt ->
-                linkedTopic = opt
-                if (title.isBlank()) title = "Study: ${opt.topic.title}"
-                showTopicPicker = false
-            }
-        )
     }
 }
 
 @Composable
 private fun ScheduleRevisionDialog(
-    preselected: TopicOption?,
-    availableTopics: List<TopicOption>,
+    topics: List<TopicOptionItem>,
+    preselected: TopicOptionItem?,
+    hasCompletedTopics: Boolean,
     onDismiss: () -> Unit,
-    onSchedule: (TopicOption, List<Int>) -> Unit
+    onScheduleFullCycle: (Long) -> Unit,
+    onScheduleCustom: (Long, Int) -> Unit
 ) {
-    var selectedTopic by remember(preselected) { mutableStateOf(preselected ?: availableTopics.firstOrNull()) }
-    var showTopicPicker by remember { mutableStateOf(false) }
-    val selectedIntervals = remember { mutableStateListOf(1, 3, 7) }
-    var customIntervalText by remember { mutableStateOf("") }
-
-    val defaultIntervals = listOf(1, 3, 7, 14, 30)
+    var selectedTopic by remember { mutableStateOf(preselected ?: topics.firstOrNull()) }
+    var search by remember { mutableStateOf("") }
+    var customDays by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Schedule Spaced Revision") },
+        title = { Text("Schedule Revision") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "Completing a revision builds mastery without changing your syllabus completion status.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                OutlinedButton(
-                    onClick = { showTopicPicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
+                if (!hasCompletedTopics) {
                     Text(
-                        text = selectedTopic?.topic?.title ?: "Select a topic",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        "Tip: Complete topics in Syllabus to filter completed topics here. Showing all syllabus topics.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = WarningAmber
                     )
                 }
-
-                Text("Select Revision Intervals (Days)", style = MaterialTheme.typography.titleMedium)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    defaultIntervals.forEach { days ->
-                        val active = days in selectedIntervals
-                        FilterChip(
-                            selected = active,
-                            onClick = {
-                                if (active) selectedIntervals.remove(days) else selectedIntervals.add(days)
-                            },
-                            label = { Text("${days}d") }
-                        )
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    placeholder = { Text("Search topic to revise...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                val matches = remember(search, topics) {
+                    if (search.isBlank()) topics.take(4)
+                    else topics.filter {
+                        it.topic.title.contains(search, ignoreCase = true) ||
+                            it.chapterTitle.contains(search, ignoreCase = true)
+                    }.take(4)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    matches.forEach { opt ->
+                        val active = opt.topic.id == selectedTopic?.topic?.id
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedTopic = opt }
+                        ) {
+                            Text(
+                                text = "${opt.subjectName} • ${opt.topic.title}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        }
                     }
                 }
 
                 OutlinedTextField(
-                    value = customIntervalText,
-                    onValueChange = { customIntervalText = it.filter { ch -> ch.isDigit() } },
+                    value = customDays,
+                    onValueChange = { customDays = it.filter(Char::isDigit) },
                     label = { Text("Custom Interval in Days (Optional)") },
-                    placeholder = { Text("e.g., 5 or 21") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    placeholder = { Text("Leave blank for 1, 3, 7, 14, 30d cycle") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1130,114 +1039,47 @@ private fun ScheduleRevisionDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = selectedTopic != null && (selectedIntervals.isNotEmpty() || customIntervalText.isNotBlank()),
+                enabled = selectedTopic != null,
                 onClick = {
-                    val custom = customIntervalText.toIntOrNull()
-                    val allIntervals = selectedIntervals.toMutableList()
-                    if (custom != null && custom > 0) allIntervals.add(custom)
-                    selectedTopic?.let { onSchedule(it, allIntervals) }
-                }
-            ) { Text("Schedule") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-
-    if (showTopicPicker) {
-        TopicPickerDialog(
-            topics = availableTopics,
-            onDismiss = { showTopicPicker = false },
-            onSelect = { opt ->
-                selectedTopic = opt
-                showTopicPicker = false
-            }
-        )
-    }
-}
-
-@Composable
-private fun TopicPickerDialog(
-    topics: List<TopicOption>,
-    onDismiss: () -> Unit,
-    onSelect: (TopicOption) -> Unit
-) {
-    var query by remember { mutableStateOf("") }
-    val filtered = remember(topics, query) {
-        val q = query.trim()
-        if (q.isBlank()) topics.take(40)
-        else topics.filter {
-            it.topic.title.contains(q, ignoreCase = true) ||
-                it.chapterTitle.contains(q, ignoreCase = true) ||
-                it.subjectName.contains(q, ignoreCase = true)
-        }.take(40)
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Select Syllabus Topic") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search topic or chapter...") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(260.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(filtered, key = { it.topic.id }) { opt ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelect(opt) },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text(opt.topic.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
-                                Text(
-                                    text = "${opt.subjectName} • ${opt.chapterTitle}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
+                    val tid = selectedTopic!!.topic.id
+                    val custom = customDays.toIntOrNull()
+                    if (custom != null && custom > 0) {
+                        onScheduleCustom(tid, custom)
+                    } else {
+                        onScheduleFullCycle(tid)
                     }
                 }
+            ) {
+                Text(if (customDays.toIntOrNull() != null) "Add Custom" else "Add 1-3-7-14-30d Cycle")
             }
         },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddCountdownDialog(
+private fun AddExamCountdownDialog(
     onDismiss: () -> Unit,
-    onSave: (String, Long) -> Unit
+    onConfirm: (String, Long) -> Unit
 ) {
-    var examName by remember { mutableStateOf("") }
-    var selectedEpochDay by remember { mutableStateOf(LocalDate.now().plusDays(60).toEpochDay()) }
+    var name by remember { mutableStateOf("") }
+    var examEpochDay by remember { mutableStateOf(LocalDate.now().plusDays(60).toEpochDay()) }
     var showDatePicker by remember { mutableStateOf(false) }
     val dateFmt = remember { DateTimeFormatter.ofPattern("dd MMM yyyy") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Examination Countdown") },
+        title = { Text("Add Exam Countdown") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    value = examName,
-                    onValueChange = { examName = it },
+                    value = name,
+                    onValueChange = { name = it },
                     label = { Text("Examination Name") },
-                    placeholder = { Text("e.g., NEET UG 2027 / HS Final Exam") },
+                    placeholder = { Text("e.g., NEET UG 2027 or Half-Yearly Exam") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1246,19 +1088,21 @@ private fun AddCountdownDialog(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Icon(Icons.Rounded.Event, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Exam Date: ${LocalDate.ofEpochDay(selectedEpochDay).format(dateFmt)}")
+                    Icon(Icons.Rounded.Schedule, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Exam Date: ${LocalDate.ofEpochDay(examEpochDay).format(dateFmt)}")
                 }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = examName.isNotBlank(),
-                onClick = { onSave(examName, selectedEpochDay) }
-            ) { Text("Add Exam") }
+                enabled = name.isNotBlank(),
+                onClick = { onConfirm(name, examEpochDay) }
+            ) { Text("Add") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
     )
 
     if (showDatePicker) {
@@ -1266,19 +1110,34 @@ private fun AddCountdownDialog(
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        pickerState.selectedDateMillis?.let { millis ->
-                            selectedEpochDay = Instant.ofEpochMilli(millis)
-                                .atZone(ZoneId.systemDefault())
-                                .toLocalDate()
-                                .toEpochDay()
-                        }
-                        showDatePicker = false
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        examEpochDay = Instant.ofEpochMilli(millis)
+                            .atZone(ZoneId.systemDefault())
+                            .toLocalDate()
+                            .toEpochDay()
                     }
-                ) { Text("Set Date") }
+                    showDatePicker = false
+                }) { Text("Set Date") }
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
         ) { DatePicker(state = pickerState) }
+    }
+}
+
+@Composable
+private fun SimpleEmptyCard(text: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(14.dp)
+        )
     }
 }
