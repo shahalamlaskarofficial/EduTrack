@@ -1,5 +1,11 @@
 package com.edutrack.app.data.repository
 
+import android.content.Context
+import android.net.Uri
+import com.edutrack.app.data.backup.BackupRestoreManager
+import com.edutrack.app.data.backup.BackupValidationResult
+import com.edutrack.app.data.backup.EduTrackBackupPayload
+import com.edutrack.app.data.backup.PdfReportGenerator
 import com.edutrack.app.data.local.AcademicCategory
 import com.edutrack.app.data.local.AcademicJourneyEntity
 import com.edutrack.app.data.local.AchievementEntity
@@ -17,6 +23,7 @@ import com.edutrack.app.data.preferences.AppPreferences
 import com.edutrack.app.data.preferences.UserPreferencesManager
 import com.edutrack.app.data.syllabus.SyllabusCatalogLoader
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 
 class EduTrackRepository(
@@ -164,7 +171,7 @@ class EduTrackRepository(
 
     suspend fun deleteStudyTask(task: StudyTaskEntity) = dao.deleteStudyTask(task)
 
-    // Revision Centre (never mutates original syllabus completion status)
+    // Revision Centre
     suspend fun scheduleSpacedRevisions(journeyId: Long, topicId: Long, intervals: List<Int>) {
         val today = LocalDate.now()
         intervals.forEach { days ->
@@ -205,6 +212,48 @@ class EduTrackRepository(
     }
 
     suspend fun deleteExamCountdown(exam: ExamCountdownEntity) = dao.deleteExamCountdown(exam)
+
+    // Backup, Restore & PDF Reports (Phase 5)
+    suspend fun exportBackupToUri(context: Context, uri: Uri): Result<Int> {
+        val studentName = prefs.preferencesFlow.first().studentName
+        return BackupRestoreManager.exportToUri(context, uri, dao, studentName)
+    }
+
+    suspend fun validateBackupFromUri(context: Context, uri: Uri): BackupValidationResult {
+        return BackupRestoreManager.validateFromUri(context, uri)
+    }
+
+    suspend fun restoreBackupPayload(payload: EduTrackBackupPayload): Long {
+        val firstJourneyId = BackupRestoreManager.restoreValidatedPayload(dao, payload)
+        if (payload.studentName.isNotBlank()) {
+            prefs.setStudentName(payload.studentName)
+        }
+        if (firstJourneyId > 0) {
+            prefs.setOnboardingCompleted(completed = true, activeJourneyId = firstJourneyId)
+        }
+        return firstJourneyId
+    }
+
+    suspend fun exportPdfReportToUri(context: Context, uri: Uri, journeyId: Long): Result<Unit> {
+        val studentName = prefs.preferencesFlow.first().studentName
+        return PdfReportGenerator.exportJourneyReportToUri(context, uri, dao, journeyId, studentName)
+    }
+
+    // Destructive Reset Controls
+    suspend fun resetActiveJourneyProgress(journeyId: Long) {
+        dao.resetTopicStatusesForJourney(journeyId, System.currentTimeMillis())
+        dao.deleteTasksForJourney(journeyId)
+        dao.deleteRevisionsForJourney(journeyId)
+        dao.deleteSessionsForJourney(journeyId)
+        dao.resetAchievementsForJourney(journeyId)
+    }
+
+    suspend fun resetAllAppData() {
+        dao.deleteAllJourneys()
+        prefs.setOnboardingCompleted(completed = false, activeJourneyId = -1L)
+    }
+
+    suspend fun updateStudentName(name: String) = prefs.setStudentName(name)
 
     private suspend fun recordStudyActivity(journeyId: Long, topicsDelta: Int, revisionsDelta: Int) {
         val today = LocalDate.now().toEpochDay()
