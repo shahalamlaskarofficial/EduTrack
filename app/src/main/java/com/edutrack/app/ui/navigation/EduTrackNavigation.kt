@@ -24,15 +24,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timeline
@@ -47,7 +53,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -76,6 +86,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.edutrack.app.data.backup.BackupValidationResult
 import com.edutrack.app.data.local.AcademicJourneyEntity
 import com.edutrack.app.data.local.ThemePreference
 import com.edutrack.app.data.preferences.AppPreferences
@@ -87,11 +98,14 @@ import com.edutrack.app.ui.planner.PlannerScreen
 import com.edutrack.app.ui.planner.PlannerViewModel
 import com.edutrack.app.ui.roadmap.RoadmapScreen
 import com.edutrack.app.ui.roadmap.RoadmapViewModel
+import com.edutrack.app.ui.statistics.StatisticsScreen
+import com.edutrack.app.ui.statistics.StatisticsViewModel
 import com.edutrack.app.ui.syllabus.SyllabusScreen
 import com.edutrack.app.ui.syllabus.SyllabusViewModel
 import com.edutrack.app.ui.theme.SuccessGreen
 import com.edutrack.app.ui.theme.WarningAmber
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 enum class BottomNavTab(
     val route: String,
@@ -116,14 +130,77 @@ fun EduTrackMainShell(
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
     val journeys by repository.allJourneysFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeJourney = journeys.firstOrNull { it.id == preferences.activeJourneyId } ?: journeys.firstOrNull()
 
+    var pendingBackupRestore by remember { mutableStateOf<BackupValidationResult?>(null) }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { /* Permission handled gracefully offline */ }
+    ) { /* Offline permission handled gracefully */ }
 
-    // Auto-upgrade syllabus catalog & sync WorkManager daily reminders
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val res = repository.exportBackupToUri(context, uri)
+                val msg = res.fold(
+                    onSuccess = { count -> "JSON backup exported ($count journey${if (count == 1) "" else "s"})." },
+                    onFailure = { err -> "Backup export failed: ${err.localizedMessage}" }
+                )
+                snackbarHostState.showSnackbar(msg)
+            }
+        }
+    }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val validation = repository.validateBackupFromUri(context, uri)
+                if (validation.isValid) {
+                    pendingBackupRestore = validation
+                } else {
+                    snackbarHostState.showSnackbar(validation.errorMessage ?: "Invalid backup file.")
+                }
+            }
+        }
+    }
+
+    val exportPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val jId = activeJourney?.id ?: return@rememberLauncherForActivityResult
+        if (uri != null) {
+            scope.launch {
+                val res = repository.exportPdfReportToUri(context, uri, jId)
+                val msg = res.fold(
+                    onSuccess = { "PDF progress report saved to device storage." },
+                    onFailure = { err -> "PDF export failed: ${err.localizedMessage}" }
+                )
+                snackbarHostState.showSnackbar(msg)
+            }
+        }
+    }
+
+    fun triggerPdfExport() {
+        val dateStamp = LocalDate.now().toString()
+        exportPdfLauncher.launch("EduTrack_Report_$dateStamp.pdf")
+    }
+
+    fun triggerJsonExport() {
+        val dateStamp = LocalDate.now().toString()
+        exportJsonLauncher.launch("EduTrack_Backup_$dateStamp.json")
+    }
+
+    fun triggerJsonImport() {
+        importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+    }
+
     LaunchedEffect(activeJourney?.id) {
         activeJourney?.id?.let { repository.ensureOfficialSyllabusLoaded(it) }
     }
@@ -148,6 +225,7 @@ fun EduTrackMainShell(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -264,11 +342,13 @@ fun EduTrackMainShell(
                 PlannerScreen(viewModel = plannerVm)
             }
             composable(BottomNavTab.STATISTICS.route) {
-                PhaseReadyScreen(
-                    title = "Statistics & Analytics",
-                    phaseLabel = "Coming in Phase 5",
-                    activeJourney = activeJourney,
-                    description = "Subject-wise charts, weekly/monthly completion trends, consistency graphs, JSON Backup/Restore (SAF), and PDF Academic Progress Reports will launch in Phase 5."
+                val statsVm: StatisticsViewModel = viewModel(
+                    key = "stats_$activeId",
+                    factory = StatisticsViewModel.factory(repository, activeId)
+                )
+                StatisticsScreen(
+                    viewModel = statsVm,
+                    onExportPdfReport = { triggerPdfExport() }
                 )
             }
             composable(BottomNavTab.SETTINGS.route) {
@@ -283,13 +363,68 @@ fun EduTrackMainShell(
                         }
                         scope.launch { repository.setNotificationsEnabled(enabled) }
                     },
+                    onUpdateStudentName = { newName ->
+                        scope.launch {
+                            repository.updateStudentName(newName)
+                            snackbarHostState.showSnackbar("Student profile name updated.")
+                        }
+                    },
                     onSelectJourney = { id -> scope.launch { repository.selectActiveJourney(id) } },
                     onDeleteJourney = { journey ->
                         scope.launch { repository.deleteJourney(journey, journeys) }
                     },
-                    onAddJourney = onAddNewJourney
+                    onAddJourney = onAddNewJourney,
+                    onExportJson = { triggerJsonExport() },
+                    onImportJson = { triggerJsonImport() },
+                    onExportPdf = { triggerPdfExport() },
+                    onResetActiveProgress = {
+                        activeJourney?.id?.let { jId ->
+                            scope.launch {
+                                repository.resetActiveJourneyProgress(jId)
+                                snackbarHostState.showSnackbar("Active journey progress reset.")
+                            }
+                        }
+                    },
+                    onResetAllData = {
+                        scope.launch { repository.resetAllAppData() }
+                    }
                 )
             }
+        }
+    }
+
+    // Confirmed Backup Restore Dialog (Never overwrites without explicit confirmation)
+    pendingBackupRestore?.let { validation ->
+        val payload = validation.payload
+        if (payload != null) {
+            AlertDialog(
+                onDismissRequest = { pendingBackupRestore = null },
+                title = { Text("Restore Backup?") },
+                text = {
+                    Text(
+                        "Validated EduTrack backup:\n" +
+                            "• ${validation.journeyCount} academic journey${if (validation.journeyCount == 1) "" else "s"}\n" +
+                            "• ${validation.completedTopics} / ${validation.totalTopics} topics completed\n\n" +
+                            "Restoring will replace your current local EduTrack data. Continue?"
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingBackupRestore = null
+                            scope.launch {
+                                repository.restoreBackupPayload(payload)
+                                snackbarHostState.showSnackbar("Backup restored successfully.")
+                            }
+                        }
+                    ) {
+                        Text("Restore & Replace", color = MaterialTheme.colorScheme.primary)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingBackupRestore = null }) { Text("Cancel") }
+                }
+            )
         }
     }
 
@@ -362,69 +497,27 @@ fun EduTrackMainShell(
 }
 
 @Composable
-private fun PhaseReadyScreen(
-    title: String,
-    phaseLabel: String,
-    activeJourney: AcademicJourneyEntity?,
-    description: String
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-        ) {
-            Column(modifier = Modifier.padding(22.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                ) {
-                    Text(
-                        text = phaseLabel,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(title, style = MaterialTheme.typography.headlineMedium)
-                Spacer(modifier = Modifier.height(6.dp))
-                if (activeJourney != null) {
-                    Text(
-                        text = "Active Track: ${activeJourney.title}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun SettingsScreen(
     preferences: AppPreferences,
     journeys: List<AcademicJourneyEntity>,
     activeJourney: AcademicJourneyEntity?,
     onSelectTheme: (ThemePreference) -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
+    onUpdateStudentName: (String) -> Unit,
     onSelectJourney: (Long) -> Unit,
     onDeleteJourney: (AcademicJourneyEntity) -> Unit,
-    onAddJourney: () -> Unit
+    onAddJourney: () -> Unit,
+    onExportJson: () -> Unit,
+    onImportJson: () -> Unit,
+    onExportPdf: () -> Unit,
+    onResetActiveProgress: () -> Unit,
+    onResetAllData: () -> Unit
 ) {
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<AcademicJourneyEntity?>(null) }
+    var showEditNameDialog by remember { mutableStateOf(false) }
+    var showResetActiveDialog by remember { mutableStateOf(false) }
+    var showResetAllDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier
@@ -434,6 +527,36 @@ private fun SettingsScreen(
     ) {
         item { Text("Settings", style = MaterialTheme.typography.headlineMedium) }
 
+        // Student Profile Name
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showEditNameDialog = true }
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Student Profile", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = preferences.studentName.ifBlank { "Tap to set local display name (optional)" },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(Icons.Rounded.Edit, contentDescription = "Edit Name", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
+        // Theme Selector
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -472,6 +595,7 @@ private fun SettingsScreen(
             }
         }
 
+        // Notifications Toggle
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -502,6 +626,59 @@ private fun SettingsScreen(
             }
         }
 
+        // Backup, Restore & PDF Export (SAF)
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Backup, Restore & Reports", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Save your complete offline progress as JSON, restore from a verified backup, or export a clean PDF report.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = onExportJson,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.Backup, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Export JSON")
+                        }
+                        OutlinedButton(
+                            onClick = onImportJson,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.Restore, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Restore")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onExportPdf,
+                        enabled = activeJourney != null,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.PictureAsPdf, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Export Academic Progress Report (PDF)")
+                    }
+                }
+            }
+        }
+
+        // Syllabus Dataset Info
         activeJourney?.let { journey ->
             item {
                 Card(
@@ -541,6 +718,7 @@ private fun SettingsScreen(
             }
         }
 
+        // Academic Journeys
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -594,6 +772,43 @@ private fun SettingsScreen(
             }
         }
 
+        // Reset Progress Controls
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Reset Progress", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(
+                        onClick = { showResetActiveDialog = true },
+                        enabled = activeJourney != null,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.RestartAlt, null, Modifier.size(16.dp), tint = WarningAmber)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Reset Active Journey Progress")
+                    }
+                    OutlinedButton(
+                        onClick = { showResetAllDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.DeleteForever, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Reset All Local Data", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+
+        // Developer Info
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -644,6 +859,7 @@ private fun SettingsScreen(
             }
         }
 
+        // About & Privacy
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -655,7 +871,7 @@ private fun SettingsScreen(
                     Text("About & Privacy", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "EduTrack v1.0.0 (Phase 4)\nEvery chapter brings you closer.\n\nAll academic profiles, syllabus progress, study plans, revisions, and reminders stay strictly on your device. No ads, no tracking SDKs, and no cloud account required.",
+                        "EduTrack v1.0.0 (Phase 5)\nEvery chapter brings you closer.\n\nAll academic records, analytics, study plans, and revisions stay strictly inside your device unless you explicitly export a JSON backup or PDF report. No ads, no tracking SDKs, and no account required.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -663,6 +879,70 @@ private fun SettingsScreen(
             }
             Spacer(modifier = Modifier.height(20.dp))
         }
+    }
+
+    if (showEditNameDialog) {
+        var nameInput by remember { mutableStateOf(preferences.studentName) }
+        AlertDialog(
+            onDismissRequest = { showEditNameDialog = false },
+            title = { Text("Student Display Name") },
+            text = {
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it },
+                    label = { Text("Name (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onUpdateStudentName(nameInput)
+                    showEditNameDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditNameDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showResetActiveDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetActiveDialog = false },
+            title = { Text("Reset Active Journey Progress?") },
+            text = {
+                Text("This resets all topic statuses to \"Not Started\" and clears study missions, revisions, streaks, and badges for \"${activeJourney?.title ?: ""}\". Your syllabus structure remains intact.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onResetActiveProgress()
+                    showResetActiveDialog = false
+                }) { Text("Reset Progress", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetActiveDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showResetAllDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetAllDialog = false },
+            title = { Text("Reset All EduTrack Data?") },
+            text = {
+                Text("This permanently deletes all academic journeys, custom topics, study plans, and analytics from this device. Export a JSON backup first if you want to keep a copy.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onResetAllData()
+                    showResetAllDialog = false
+                }) { Text("Erase Everything", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetAllDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
     pendingDelete?.let { journeyToDelete ->
