@@ -14,8 +14,8 @@ android {
         applicationId = "com.edutrack.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.0.0-phase5"
+        versionCode = 6
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -23,13 +23,33 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val ksPath = System.getenv("KEYSTORE_PATH")
+            if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            val ksPath = System.getenv("KEYSTORE_PATH")
+            val hasCustomKeystore = !ksPath.isNullOrBlank() && file(ksPath).exists()
+            signingConfig = if (hasCustomKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -44,6 +64,12 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
     }
 }
 
@@ -74,9 +100,12 @@ dependencies {
     // DataStore Preferences
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
-    // WorkManager (for Phase 4 Local Notifications)
+    // WorkManager Local Notifications
     implementation("androidx.work:work-runtime-ktx:2.10.0")
 
-    // Kotlinx Serialization (for Phase 2 Syllabus JSON & Phase 5 Backup/Restore)
+    // Kotlinx Serialization (Syllabus JSON & Backup/Restore)
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+
+    // Automated Unit Testing
+    testImplementation("junit:junit:4.13.2")
 }
