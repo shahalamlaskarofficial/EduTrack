@@ -14,8 +14,9 @@ android {
         applicationId = "com.edutrack.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.0.0"
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(10) ?: 10
+        versionName = "1.0.1"
+        
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
