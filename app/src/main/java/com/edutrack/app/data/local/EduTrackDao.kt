@@ -15,6 +15,9 @@ interface EduTrackDao {
     @Query("SELECT * FROM academic_journeys ORDER BY createdAtMillis ASC")
     fun observeAllJourneys(): Flow<List<AcademicJourneyEntity>>
 
+    @Query("SELECT * FROM academic_journeys ORDER BY createdAtMillis ASC")
+    suspend fun getAllJourneysSync(): List<AcademicJourneyEntity>
+
     @Query("SELECT * FROM academic_journeys WHERE id = :journeyId")
     fun observeJourneyById(journeyId: Long): Flow<AcademicJourneyEntity?>
 
@@ -29,6 +32,9 @@ interface EduTrackDao {
 
     @Delete
     suspend fun deleteJourney(journey: AcademicJourneyEntity)
+
+    @Query("DELETE FROM academic_journeys")
+    suspend fun deleteAllJourneys()
 
     // Subjects
     @Query("SELECT * FROM subjects WHERE journeyId = :journeyId AND isArchived = 0 ORDER BY orderIndex ASC, id ASC")
@@ -122,6 +128,18 @@ interface EduTrackDao {
 
     @Query(
         """
+        UPDATE topics SET status = 'NOT_STARTED', completedAtMillis = NULL, lastUpdatedMillis = :now
+        WHERE chapterId IN (
+            SELECT c.id FROM chapters c
+            INNER JOIN subjects s ON c.subjectId = s.id
+            WHERE s.journeyId = :journeyId
+        )
+        """
+    )
+    suspend fun resetTopicStatusesForJourney(journeyId: Long, now: Long)
+
+    @Query(
+        """
         SELECT COUNT(*) FROM topics t
         INNER JOIN chapters c ON t.chapterId = c.id
         INNER JOIN subjects s ON c.subjectId = s.id
@@ -145,6 +163,9 @@ interface EduTrackDao {
     @Query("SELECT * FROM study_tasks WHERE journeyId = :journeyId ORDER BY targetEpochDay ASC, isCompleted ASC, id DESC")
     fun observeAllTasks(journeyId: Long): Flow<List<StudyTaskEntity>>
 
+    @Query("SELECT * FROM study_tasks WHERE journeyId = :journeyId ORDER BY targetEpochDay ASC")
+    suspend fun getAllTasksForJourneySync(journeyId: Long): List<StudyTaskEntity>
+
     @Query("SELECT * FROM study_tasks WHERE journeyId = :journeyId AND targetEpochDay = :epochDay ORDER BY isCompleted ASC, id DESC")
     fun observeTasksForDay(journeyId: Long, epochDay: Long): Flow<List<StudyTaskEntity>>
 
@@ -160,9 +181,15 @@ interface EduTrackDao {
     @Delete
     suspend fun deleteStudyTask(task: StudyTaskEntity)
 
+    @Query("DELETE FROM study_tasks WHERE journeyId = :journeyId")
+    suspend fun deleteTasksForJourney(journeyId: Long)
+
     // Revision Schedules
     @Query("SELECT * FROM revision_schedules WHERE journeyId = :journeyId ORDER BY dueEpochDay ASC, id ASC")
     fun observeAllRevisions(journeyId: Long): Flow<List<RevisionScheduleEntity>>
+
+    @Query("SELECT * FROM revision_schedules WHERE journeyId = :journeyId ORDER BY dueEpochDay ASC")
+    suspend fun getAllRevisionsForJourneySync(journeyId: Long): List<RevisionScheduleEntity>
 
     @Query("SELECT * FROM revision_schedules WHERE journeyId = :journeyId AND isCompleted = 0 AND dueEpochDay <= :upToEpochDay ORDER BY dueEpochDay ASC")
     fun observeDueRevisions(journeyId: Long, upToEpochDay: Long): Flow<List<RevisionScheduleEntity>>
@@ -182,6 +209,9 @@ interface EduTrackDao {
     @Delete
     suspend fun deleteRevisionSchedule(revision: RevisionScheduleEntity)
 
+    @Query("DELETE FROM revision_schedules WHERE journeyId = :journeyId")
+    suspend fun deleteRevisionsForJourney(journeyId: Long)
+
     // Exam Countdowns
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExamCountdown(countdown: ExamCountdownEntity): Long
@@ -191,6 +221,9 @@ interface EduTrackDao {
 
     @Query("SELECT * FROM exam_countdowns WHERE journeyId = :journeyId ORDER BY examEpochDay ASC")
     fun observeExamCountdowns(journeyId: Long): Flow<List<ExamCountdownEntity>>
+
+    @Query("SELECT * FROM exam_countdowns WHERE journeyId = :journeyId ORDER BY examEpochDay ASC")
+    suspend fun getExamCountdownsSync(journeyId: Long): List<ExamCountdownEntity>
 
     // Achievements
     @Query("SELECT * FROM achievements WHERE journeyId = :journeyId ORDER BY id ASC")
@@ -205,9 +238,15 @@ interface EduTrackDao {
     @Update
     suspend fun updateAchievement(achievement: AchievementEntity)
 
+    @Query("UPDATE achievements SET unlockedAtMillis = NULL WHERE journeyId = :journeyId")
+    suspend fun resetAchievementsForJourney(journeyId: Long)
+
     // Study Sessions
     @Query("SELECT * FROM study_sessions WHERE journeyId = :journeyId ORDER BY epochDay DESC")
     fun observeStudySessions(journeyId: Long): Flow<List<StudySessionEntity>>
+
+    @Query("SELECT * FROM study_sessions WHERE journeyId = :journeyId ORDER BY epochDay DESC")
+    suspend fun getStudySessionsSync(journeyId: Long): List<StudySessionEntity>
 
     @Query("SELECT * FROM study_sessions WHERE journeyId = :journeyId AND epochDay = :epochDay LIMIT 1")
     suspend fun getStudySessionByDay(journeyId: Long, epochDay: Long): StudySessionEntity?
@@ -220,6 +259,9 @@ interface EduTrackDao {
 
     @Update
     suspend fun updateStudySession(session: StudySessionEntity)
+
+    @Query("DELETE FROM study_sessions WHERE journeyId = :journeyId")
+    suspend fun deleteSessionsForJourney(journeyId: Long)
 
     // Lookup Journey from Chapter
     @Query("SELECT s.journeyId FROM subjects s INNER JOIN chapters c ON c.subjectId = s.id WHERE c.id = :chapterId LIMIT 1")
