@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material3.AlertDialog
@@ -118,7 +117,8 @@ fun PlannerScreen(viewModel: PlannerViewModel) {
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -243,7 +243,6 @@ private fun StudyPlannerTab(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)
     ) {
-        // Toolbar: Calendar/List toggle + Add Mission button
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -254,25 +253,28 @@ private fun StudyPlannerTab(
                     FilterChip(
                         selected = state.isCalendarMode,
                         onClick = { onToggleCalendar(true) },
-                        label = { Text("Calendar") },
+                        label = { Text("Calendar", maxLines = 1, softWrap = false) },
                         leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(16.dp)) }
                     )
                     FilterChip(
                         selected = !state.isCalendarMode,
                         onClick = { onToggleCalendar(false) },
-                        label = { Text("List") },
+                        label = { Text("List", maxLines = 1, softWrap = false) },
                         leadingIcon = { Icon(Icons.Rounded.ViewList, null, Modifier.size(16.dp)) }
                     )
                 }
-                Button(onClick = onAddTask, shape = RoundedCornerShape(12.dp)) {
-                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                Button(
+                    onClick = onAddTask,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Icon(Icons.Rounded.Add, null, Modifier.size(17.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Add Task")
+                    Text("Add Task", maxLines = 1, softWrap = false)
                 }
             }
         }
 
-        // Interactive 7-day Calendar Strip
         if (state.isCalendarMode) {
             item {
                 Card(
@@ -381,7 +383,6 @@ private fun StudyPlannerTab(
             }
         }
 
-        // Weekly Goals Section
         item {
             Spacer(Modifier.height(4.dp))
             Text("Weekly Goals (${state.weeklyGoals.size})", style = MaterialTheme.typography.titleMedium)
@@ -401,7 +402,6 @@ private fun StudyPlannerTab(
             }
         }
 
-        // Previous Tasks Toggle
         if (state.pastTasks.isNotEmpty()) {
             item {
                 TextButton(onClick = onTogglePastTasks) {
@@ -535,24 +535,28 @@ private fun RevisionCentreTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Spaced Repetition Engine", style = MaterialTheme.typography.titleMedium)
+                        Text("Spaced Repetition", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            "1 • 3 • 7 • 14 • 30 day cycles. Completing revisions never alters syllabus status.",
+                            "1 • 3 • 7 • 14 • 30 day cycles. Revisions never alter syllabus status.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(Modifier.width(10.dp))
-                    Button(onClick = onScheduleNew, shape = RoundedCornerShape(12.dp)) {
+                    Spacer(Modifier.width(12.dp))
+                    Button(
+                        onClick = onScheduleNew,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
                         Icon(Icons.Rounded.Add, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Schedule")
+                        Text("Schedule", maxLines = 1, softWrap = false)
                     }
                 }
             }
         }
 
-        // Due Today / Overdue
         item {
             Text("Revision Due Today (${state.revisionsDueToday.size})", style = MaterialTheme.typography.titleMedium)
         }
@@ -568,7 +572,6 @@ private fun RevisionCentreTab(
             }
         }
 
-        // Upcoming Revisions
         item {
             Text("Upcoming Revisions (${state.upcomingRevisions.size})", style = MaterialTheme.typography.titleMedium)
         }
@@ -584,7 +587,6 @@ private fun RevisionCentreTab(
             }
         }
 
-        // Topics Needing Additional Practice (REVISION_REQUIRED in Syllabus)
         if (state.practiceRequiredTopics.isNotEmpty()) {
             item {
                 Text("Needs Additional Practice (${state.practiceRequiredTopics.size})", style = MaterialTheme.typography.titleMedium)
@@ -614,14 +616,13 @@ private fun RevisionCentreTab(
                             )
                         }
                         TextButton(onClick = { onScheduleForTopic(opt) }) {
-                            Text("Schedule")
+                            Text("Schedule", maxLines = 1, softWrap = false)
                         }
                     }
                 }
             }
         }
 
-        // Completed Revisions
         if (state.completedRevisions.isNotEmpty()) {
             item {
                 Text("Completed Revisions (${state.completedRevisions.size})", style = MaterialTheme.typography.titleMedium)
@@ -705,26 +706,45 @@ private fun ExamCountdownTab(
             .fillMaxSize()
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)
+        contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp)
     ) {
+        // Properly aligned header + crisp single-line Add Exam button
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Examination Countdowns", style = MaterialTheme.typography.titleLarge)
-                Button(onClick = onAddExam, shape = RoundedCornerShape(12.dp)) {
-                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Exam Countdowns",
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Track boards, entrances & mock tests",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Button(
+                    onClick = onAddExam,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Icon(Icons.Rounded.Add, null, Modifier.size(17.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Add Exam")
+                    Text("Add Exam", maxLines = 1, softWrap = false)
                 }
             }
         }
 
         if (exams.isEmpty()) {
             item {
-                SimpleEmptyCard("No examination dates added yet. Add your board, mock test, or entrance exam date to track your countdown.")
+                SimpleEmptyCard("No examination dates added yet. Tap \"Add Exam\" to track your board, mock test, or entrance exam countdown.")
             }
         } else {
             items(exams, key = { "ex_${it.entity.id}" }) { item ->
