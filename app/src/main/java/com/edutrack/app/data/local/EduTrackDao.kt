@@ -142,22 +142,52 @@ interface EduTrackDao {
     fun observeCompletedTopicCount(journeyId: Long): Flow<Int>
 
     // Study Tasks
+    @Query("SELECT * FROM study_tasks WHERE journeyId = :journeyId ORDER BY targetEpochDay ASC, isCompleted ASC, id DESC")
+    fun observeAllTasks(journeyId: Long): Flow<List<StudyTaskEntity>>
+
     @Query("SELECT * FROM study_tasks WHERE journeyId = :journeyId AND targetEpochDay = :epochDay ORDER BY isCompleted ASC, id DESC")
     fun observeTasksForDay(journeyId: Long, epochDay: Long): Flow<List<StudyTaskEntity>>
+
+    @Query("SELECT COUNT(*) FROM study_tasks WHERE targetEpochDay = :epochDay AND isCompleted = 0")
+    suspend fun getPendingTasksCountForDaySync(epochDay: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertStudyTask(task: StudyTaskEntity): Long
 
     @Update
     suspend fun updateStudyTask(task: StudyTaskEntity)
 
+    @Delete
+    suspend fun deleteStudyTask(task: StudyTaskEntity)
+
     // Revision Schedules
+    @Query("SELECT * FROM revision_schedules WHERE journeyId = :journeyId ORDER BY dueEpochDay ASC, id ASC")
+    fun observeAllRevisions(journeyId: Long): Flow<List<RevisionScheduleEntity>>
+
     @Query("SELECT * FROM revision_schedules WHERE journeyId = :journeyId AND isCompleted = 0 AND dueEpochDay <= :upToEpochDay ORDER BY dueEpochDay ASC")
     fun observeDueRevisions(journeyId: Long, upToEpochDay: Long): Flow<List<RevisionScheduleEntity>>
+
+    @Query("SELECT COUNT(*) FROM revision_schedules WHERE isCompleted = 0 AND dueEpochDay <= :upToEpochDay")
+    suspend fun getDueRevisionsCountSync(upToEpochDay: Long): Int
 
     @Query("SELECT COUNT(*) FROM revision_schedules WHERE journeyId = :journeyId AND isCompleted = 1")
     suspend fun getCompletedRevisionsCount(journeyId: Long): Int
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRevisionSchedule(revision: RevisionScheduleEntity): Long
+
+    @Update
+    suspend fun updateRevisionSchedule(revision: RevisionScheduleEntity)
+
+    @Delete
+    suspend fun deleteRevisionSchedule(revision: RevisionScheduleEntity)
+
     // Exam Countdowns
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExamCountdown(countdown: ExamCountdownEntity): Long
+
+    @Delete
+    suspend fun deleteExamCountdown(countdown: ExamCountdownEntity)
 
     @Query("SELECT * FROM exam_countdowns WHERE journeyId = :journeyId ORDER BY examEpochDay ASC")
     fun observeExamCountdowns(journeyId: Long): Flow<List<ExamCountdownEntity>>
