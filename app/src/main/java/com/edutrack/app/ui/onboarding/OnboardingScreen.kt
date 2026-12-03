@@ -24,8 +24,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -56,7 +58,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.edutrack.app.data.local.AcademicCategory
+import com.edutrack.app.ui.components.TermsAndConditionsDialog
 import com.edutrack.app.ui.theme.SuccessGreen
+import com.edutrack.app.ui.theme.WarningAmber
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -72,6 +76,7 @@ fun OnboardingScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
+    var showTermsDialog by remember { mutableStateOf(false) }
 
     val effectiveStep = if (isAddingAdditionalJourney && state.step == 0) 1 else state.step
 
@@ -85,7 +90,6 @@ fun OnboardingScreen(
                 .statusBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
-            // Top bar with Back & Progress
             if (effectiveStep > 0) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -130,6 +134,7 @@ fun OnboardingScreen(
                     0 -> WelcomeStep(
                         studentName = state.studentName,
                         onNameChange = viewModel::updateStudentName,
+                        onOpenTerms = { showTermsDialog = true },
                         onStart = { viewModel.goToStep(1) }
                     )
 
@@ -189,11 +194,16 @@ fun OnboardingScreen(
 
                     6 -> ConfirmStep(
                         state = state,
+                        onOpenTerms = { showTermsDialog = true },
                         onConfirm = { viewModel.completeOnboarding(onCompleted) }
                     )
                 }
             }
         }
+    }
+
+    if (showTermsDialog) {
+        TermsAndConditionsDialog(onDismiss = { showTermsDialog = false })
     }
 
     if (showDatePicker) {
@@ -231,6 +241,7 @@ fun OnboardingScreen(
 private fun WelcomeStep(
     studentName: String,
     onNameChange: (String) -> Unit,
+    onOpenTerms: () -> Unit,
     onStart: () -> Unit
 ) {
     Column(
@@ -238,7 +249,7 @@ private fun WelcomeStep(
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column {
-            Spacer(modifier = Modifier.height(36.dp))
+            Spacer(modifier = Modifier.height(28.dp))
             Box(
                 modifier = Modifier
                     .size(56.dp)
@@ -253,7 +264,7 @@ private fun WelcomeStep(
                     modifier = Modifier.size(30.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = "Welcome to EduTrack",
                 style = MaterialTheme.typography.headlineLarge
@@ -264,13 +275,13 @@ private fun WelcomeStep(
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = "Your academic journey, syllabus progress, revision schedule, and exam milestones—organized automatically and stored privately on your device.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             OutlinedTextField(
                 value = studentName,
@@ -282,7 +293,7 @@ private fun WelcomeStep(
                 shape = RoundedCornerShape(14.dp)
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -306,16 +317,24 @@ private fun WelcomeStep(
             }
         }
 
-        Button(
-            onClick = onStart,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Text("Begin Setup", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            TextButton(onClick = onOpenTerms) {
+                Icon(Icons.Rounded.Gavel, null, Modifier.size(15.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Terms & Conditions • Syllabus Notice")
+            }
+            Spacer(Modifier.height(4.dp))
+            Button(
+                onClick = onStart,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Begin Setup", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null)
+            }
         }
     }
 }
@@ -578,6 +597,7 @@ private fun SessionAndDateStep(
 @Composable
 private fun ConfirmStep(
     state: OnboardingUiState,
+    onOpenTerms: () -> Unit,
     onConfirm: () -> Unit
 ) {
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd MMM yyyy") }
@@ -589,15 +609,16 @@ private fun ConfirmStep(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Column {
-            Text("Confirm your academic journey", style = MaterialTheme.typography.headlineMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "Your local database profile is ready. In Phase 2, EduTrack will automatically populate verified official chapters and topics for this track.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(22.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column {
+                Text("Confirm your academic journey", style = MaterialTheme.typography.headlineMedium)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    "EduTrack will automatically load your offline subjects, chapters, and topics.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -617,6 +638,33 @@ private fun ConfirmStep(
                     }
                     SummaryRow("Session", state.academicSession)
                     SummaryRow("Exam Date", dateText)
+                }
+            }
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenTerms),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = WarningAmber.copy(alpha = 0.12f)),
+                border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.5f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        Icons.Rounded.Warning,
+                        contentDescription = null,
+                        tint = WarningAmber,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = "Syllabus data is compiled from open-source curricula. Please verify chapters once with your official textbook. Tap here to read full Terms & Conditions.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }
