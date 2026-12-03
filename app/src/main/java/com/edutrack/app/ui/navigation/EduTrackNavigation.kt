@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BarChart
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MenuBook
@@ -92,6 +95,8 @@ import com.edutrack.app.data.local.ThemePreference
 import com.edutrack.app.data.preferences.AppPreferences
 import com.edutrack.app.data.repository.EduTrackRepository
 import com.edutrack.app.notifications.StudyReminderWorker
+import com.edutrack.app.ui.components.AppTutorialDialog
+import com.edutrack.app.ui.components.TermsAndConditionsDialog
 import com.edutrack.app.ui.dashboard.DashboardScreen
 import com.edutrack.app.ui.dashboard.DashboardViewModel
 import com.edutrack.app.ui.planner.PlannerScreen
@@ -136,6 +141,18 @@ fun EduTrackMainShell(
     val activeJourney = journeys.firstOrNull { it.id == preferences.activeJourneyId } ?: journeys.firstOrNull()
 
     var pendingBackupRestore by remember { mutableStateOf<BackupValidationResult?>(null) }
+    var showTutorialDialog by remember { mutableStateOf(false) }
+    var showTermsDialog by remember { mutableStateOf(false) }
+    var autoTutorialChecked by remember { mutableStateOf(false) }
+
+    LaunchedEffect(preferences.tutorialSeen, activeJourney?.id) {
+        if (!autoTutorialChecked && activeJourney != null) {
+            autoTutorialChecked = true
+            if (!preferences.tutorialSeen) {
+                showTutorialDialog = true
+            }
+        }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -250,6 +267,12 @@ fun EduTrackMainShell(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showTutorialDialog = true }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                            contentDescription = "App Tutorial & Guide"
+                        )
+                    }
                     if (journeys.isNotEmpty()) {
                         IconButton(onClick = { showJourneySwitcher = true }) {
                             Icon(
@@ -377,6 +400,8 @@ fun EduTrackMainShell(
                     onExportJson = { triggerJsonExport() },
                     onImportJson = { triggerJsonImport() },
                     onExportPdf = { triggerPdfExport() },
+                    onOpenTutorial = { showTutorialDialog = true },
+                    onOpenTerms = { showTermsDialog = true },
                     onResetActiveProgress = {
                         activeJourney?.id?.let { jId ->
                             scope.launch {
@@ -393,7 +418,28 @@ fun EduTrackMainShell(
         }
     }
 
-    // Confirmed Backup Restore Dialog (Never overwrites without explicit confirmation)
+    if (showTutorialDialog) {
+        AppTutorialDialog(
+            onDismiss = {
+                showTutorialDialog = false
+                if (!preferences.tutorialSeen) {
+                    scope.launch { repository.setTutorialSeen(true) }
+                }
+            },
+            onOpenTerms = {
+                showTutorialDialog = false
+                if (!preferences.tutorialSeen) {
+                    scope.launch { repository.setTutorialSeen(true) }
+                }
+                showTermsDialog = true
+            }
+        )
+    }
+
+    if (showTermsDialog) {
+        TermsAndConditionsDialog(onDismiss = { showTermsDialog = false })
+    }
+
     pendingBackupRestore?.let { validation ->
         val payload = validation.payload
         if (payload != null) {
@@ -510,6 +556,8 @@ private fun SettingsScreen(
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
     onExportPdf: () -> Unit,
+    onOpenTutorial: () -> Unit,
+    onOpenTerms: () -> Unit,
     onResetActiveProgress: () -> Unit,
     onResetAllData: () -> Unit
 ) {
@@ -626,7 +674,70 @@ private fun SettingsScreen(
             }
         }
 
-        // Backup, Restore & PDF Export (SAF)
+        // App Tutorial & Terms Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Guide & Legal", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenTutorial)
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.AutoMirrored.Rounded.HelpOutline, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("App Tutorial & Feature Guide", style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    "Quick walkthrough of every tab & tool",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenTerms)
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.Gavel, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("Terms & Conditions", style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    "Open-source syllabus notice & privacy terms",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+
+        // Backup, Restore & PDF Export
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -640,7 +751,7 @@ private fun SettingsScreen(
                 ) {
                     Text("Backup, Restore & Reports", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Save your complete offline progress as JSON, restore from a verified backup, or export a clean PDF report.",
+                        "Save your complete offline progress as JSON, restore from a verified backup, or export a designed PDF report.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -652,7 +763,7 @@ private fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.Backup, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Export JSON")
+                            Text("Export JSON", maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                             onClick = onImportJson,
@@ -661,7 +772,7 @@ private fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.Restore, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Restore")
+                            Text("Restore", maxLines = 1, softWrap = false)
                         }
                     }
                     OutlinedButton(
@@ -698,7 +809,7 @@ private fun SettingsScreen(
                         ) {
                             Text("Syllabus Dataset Info", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = if (journey.isDatasetComplete) "Verified Official" else "Incomplete",
+                                text = if (journey.isDatasetComplete) "Verified Open Source" else "Incomplete",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (journey.isDatasetComplete) SuccessGreen else WarningAmber
                             )
@@ -871,7 +982,7 @@ private fun SettingsScreen(
                     Text("About & Privacy", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "EduTrack v1.0.0 (Phase 5)\nEvery chapter brings you closer.\n\nAll academic records, analytics, study plans, and revisions stay strictly inside your device unless you explicitly export a JSON backup or PDF report. No ads, no tracking SDKs, and no account required.",
+                        "EduTrack v1.0.1\nEvery chapter brings you closer.\n\nAll academic records, analytics, study plans, and revisions stay strictly inside your device unless you explicitly export a JSON backup or PDF report. No ads, no tracking SDKs, and no account required.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
