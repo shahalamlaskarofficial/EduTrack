@@ -1,7 +1,11 @@
 package com.edutrack.app.ui.navigation
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,8 +80,11 @@ import com.edutrack.app.data.local.AcademicJourneyEntity
 import com.edutrack.app.data.local.ThemePreference
 import com.edutrack.app.data.preferences.AppPreferences
 import com.edutrack.app.data.repository.EduTrackRepository
+import com.edutrack.app.notifications.StudyReminderWorker
 import com.edutrack.app.ui.dashboard.DashboardScreen
 import com.edutrack.app.ui.dashboard.DashboardViewModel
+import com.edutrack.app.ui.planner.PlannerScreen
+import com.edutrack.app.ui.planner.PlannerViewModel
 import com.edutrack.app.ui.roadmap.RoadmapScreen
 import com.edutrack.app.ui.roadmap.RoadmapViewModel
 import com.edutrack.app.ui.syllabus.SyllabusScreen
@@ -108,12 +115,20 @@ fun EduTrackMainShell(
 ) {
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val journeys by repository.allJourneysFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeJourney = journeys.firstOrNull { it.id == preferences.activeJourneyId } ?: journeys.firstOrNull()
 
-    // Auto-sync official syllabus catalog (upgrades existing journeys seamlessly)
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { /* Permission handled gracefully offline */ }
+
+    // Auto-upgrade syllabus catalog & sync WorkManager daily reminders
     LaunchedEffect(activeJourney?.id) {
         activeJourney?.id?.let { repository.ensureOfficialSyllabusLoaded(it) }
+    }
+    LaunchedEffect(preferences.notificationsEnabled) {
+        StudyReminderWorker.syncDailyReminder(context, preferences.notificationsEnabled)
     }
 
     var showJourneySwitcher by remember { mutableStateOf(false) }
@@ -242,19 +257,18 @@ fun EduTrackMainShell(
                 RoadmapScreen(viewModel = roadmapVm)
             }
             composable(BottomNavTab.PLANNER.route) {
-                PhaseReadyScreen(
-                    title = "Study Planner & Revision",
-                    phaseLabel = "Coming in Phase 4",
-                    activeJourney = activeJourney,
-                    description = "Daily study missions, weekly goals, spaced-repetition Revision Centre (1/3/7/14/30 days), multi-exam countdowns, and offline reminders will launch in Phase 4."
+                val plannerVm: PlannerViewModel = viewModel(
+                    key = "planner_$activeId",
+                    factory = PlannerViewModel.factory(repository, activeId)
                 )
+                PlannerScreen(viewModel = plannerVm)
             }
             composable(BottomNavTab.STATISTICS.route) {
                 PhaseReadyScreen(
                     title = "Statistics & Analytics",
                     phaseLabel = "Coming in Phase 5",
                     activeJourney = activeJourney,
-                    description = "Subject-wise charts, weekly/monthly completion trends, consistency graphs, JSON Backup/Restore, and PDF Progress Reports will launch in Phase 5."
+                    description = "Subject-wise charts, weekly/monthly completion trends, consistency graphs, JSON Backup/Restore (SAF), and PDF Academic Progress Reports will launch in Phase 5."
                 )
             }
             composable(BottomNavTab.SETTINGS.route) {
@@ -264,6 +278,9 @@ fun EduTrackMainShell(
                     activeJourney = activeJourney,
                     onSelectTheme = { theme -> scope.launch { repository.setTheme(theme) } },
                     onToggleNotifications = { enabled ->
+                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
                         scope.launch { repository.setNotificationsEnabled(enabled) }
                     },
                     onSelectJourney = { id -> scope.launch { repository.selectActiveJourney(id) } },
@@ -472,7 +489,7 @@ private fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Local Study Reminders", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Offline revision & planner notifications",
+                            "Offline WorkManager revision & mission alerts",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -619,7 +636,7 @@ private fun SettingsScreen(
                         label = "Website",
                         value = "shahalamlaskar.click",
                         onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("[https://shahalamlaskar.click](https://shahalamlaskar.click)"))
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://shahalamlaskar.click"))
                             runCatching { context.startActivity(intent) }
                         }
                     )
@@ -638,7 +655,7 @@ private fun SettingsScreen(
                     Text("About & Privacy", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "EduTrack v1.0.0 (Phase 3)\nEvery chapter brings you closer.\n\nAll academic profiles, syllabus progress, streaks, and achievements stay strictly on your device. No ads, no tracking SDKs, and no cloud account required.",
+                        "EduTrack v1.0.0 (Phase 4)\nEvery chapter brings you closer.\n\nAll academic profiles, syllabus progress, study plans, revisions, and reminders stay strictly on your device. No ads, no tracking SDKs, and no cloud account required.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
