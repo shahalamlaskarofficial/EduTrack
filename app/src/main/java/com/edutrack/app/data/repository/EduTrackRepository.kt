@@ -70,8 +70,8 @@ class EduTrackRepository(
 
     fun observeStudySessions(journeyId: Long): Flow<List<StudySessionEntity>> =
         dao.observeStudySessions(journeyId)
-    suspend fun setTutorialSeen(seen: Boolean) = prefs.setTutorialSeen(seen)(
 
+    suspend fun createAcademicJourney(
         category: AcademicCategory,
         boardOrExam: String,
         classOrLevel: String,
@@ -164,14 +164,12 @@ class EduTrackRepository(
         evaluateAchievements(journeyId)
     }
 
-    // Study Planner
     suspend fun addStudyTask(task: StudyTaskEntity): Long = dao.insertStudyTask(task)
 
     suspend fun updateStudyTask(task: StudyTaskEntity) = dao.updateStudyTask(task)
 
     suspend fun deleteStudyTask(task: StudyTaskEntity) = dao.deleteStudyTask(task)
 
-    // Revision Centre
     suspend fun scheduleSpacedRevisions(journeyId: Long, topicId: Long, intervals: List<Int>) {
         val today = LocalDate.now()
         intervals.forEach { days ->
@@ -200,7 +198,6 @@ class EduTrackRepository(
 
     suspend fun deleteRevision(revision: RevisionScheduleEntity) = dao.deleteRevisionSchedule(revision)
 
-    // Exam Countdowns
     suspend fun addExamCountdown(journeyId: Long, examName: String, examEpochDay: Long): Long {
         return dao.insertExamCountdown(
             ExamCountdownEntity(
@@ -213,7 +210,6 @@ class EduTrackRepository(
 
     suspend fun deleteExamCountdown(exam: ExamCountdownEntity) = dao.deleteExamCountdown(exam)
 
-    // Backup, Restore & PDF Reports (Phase 5)
     suspend fun exportBackupToUri(context: Context, uri: Uri): Result<Int> {
         val studentName = prefs.preferencesFlow.first().studentName
         return BackupRestoreManager.exportToUri(context, uri, dao, studentName)
@@ -239,7 +235,6 @@ class EduTrackRepository(
         return PdfReportGenerator.exportJourneyReportToUri(context, uri, dao, journeyId, studentName)
     }
 
-    // Destructive Reset Controls
     suspend fun resetActiveJourneyProgress(journeyId: Long) {
         dao.resetTopicStatusesForJourney(journeyId, System.currentTimeMillis())
         dao.deleteTasksForJourney(journeyId)
@@ -254,6 +249,8 @@ class EduTrackRepository(
     }
 
     suspend fun updateStudentName(name: String) = prefs.setStudentName(name)
+
+    suspend fun setTutorialSeen(seen: Boolean) = prefs.setTutorialSeen(seen)
 
     private suspend fun recordStudyActivity(journeyId: Long, topicsDelta: Int, revisionsDelta: Int) {
         val today = LocalDate.now().toEpochDay()
