@@ -526,7 +526,7 @@
     {
       "datasetId": "school_cbse_class_11_science_pcb",
       "matchTokens": ["school", "cbse", "class_11", "science_pcb"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "CBSE Senior School Curriculum 2026-27 & NCERT Rationalised Textbooks (Class XI PCB)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -535,7 +535,7 @@
     {
       "datasetId": "school_cbse_class_11_science_pcm",
       "matchTokens": ["school", "cbse", "class_11", "science_pcm"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "CBSE Senior School Curriculum 2026-27 & NCERT Rationalised Textbooks (Class XI PCM)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -544,7 +544,7 @@
     {
       "datasetId": "school_cbse_class_11_science_pcmb",
       "matchTokens": ["school", "cbse", "class_11", "science_pcmb"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "CBSE Senior School Curriculum 2026-27 & NCERT Rationalised Textbooks (Class XI PCMB)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -553,7 +553,7 @@
     {
       "datasetId": "school_cbse_class_11_commerce",
       "matchTokens": ["school", "cbse", "class_11", "commerce"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "CBSE Senior School Curriculum 2026-27 (Class XI Commerce)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -562,7 +562,7 @@
     {
       "datasetId": "school_cbse_class_11_humanities",
       "matchTokens": ["school", "cbse", "class_11", "humanities"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "CBSE Senior School Curriculum 2026-27 (Class XI Humanities / Arts)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -571,7 +571,7 @@
     {
       "datasetId": "school_cbse_class_12_science_pcb",
       "matchTokens": ["school", "cbse", "class_12", "science_pcb"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "CBSE Senior School Curriculum 2026-27 & NCERT Rationalised Textbooks (Class XII PCB)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -580,7 +580,7 @@
     {
       "datasetId": "school_cbse_class_12_science_pcm",
       "matchTokens": ["school", "cbse", "class_12", "science_pcm"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "CBSE Senior School Curriculum 2026-27 & NCERT Rationalised Textbooks (Class XII PCM)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -589,7 +589,7 @@
     {
       "datasetId": "school_cbse_class_12_science_pcmb",
       "matchTokens": ["school", "cbse", "class_12", "science_pcmb"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "CBSE Senior School Curriculum 2026-27 & NCERT Rationalised Textbooks (Class XII PCMB)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -598,7 +598,7 @@
     {
       "datasetId": "school_cbse_class_12_commerce",
       "matchTokens": ["school", "cbse", "class_12", "commerce"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "CBSE Senior School Curriculum 2026-27 (Class XII Commerce)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -607,7 +607,7 @@
     {
       "datasetId": "school_cbse_class_12_humanities",
       "matchTokens": ["school", "cbse", "class_12", "humanities"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "CBSE Senior School Curriculum 2026-27 (Class XII Humanities / Arts)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -616,7 +616,7 @@
     {
       "datasetId": "school_cbse_class_10",
       "matchTokens": ["school", "cbse", "class_10"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "CBSE Secondary Curriculum 2026-27 & NCERT Textbooks (Class X Core)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -625,7 +625,7 @@
     {
       "datasetId": "school_cbse_class_9",
       "matchTokens": ["school", "cbse", "class_9"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "CBSE Secondary Curriculum 2026-27 & New NCERT Textbooks (Class IX Core)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -634,7 +634,7 @@
     {
       "datasetId": "school_assam_class_11_pcb",
       "matchTokens": ["school", "assam", "class_11", "science_pcb"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "ASSEB / AHSEC HS 1st Year Science Syllabus 2026-27 (NCERT-Aligned PCB + English)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -643,7 +643,7 @@
     {
       "datasetId": "school_assam_class_11_pcm",
       "matchTokens": ["school", "assam", "class_11", "science_pcm"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "ASSEB / AHSEC HS 1st Year Science Syllabus 2026-27 (NCERT-Aligned PCM + English)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -652,7 +652,7 @@
     {
       "datasetId": "school_assam_class_11_pcmb",
       "matchTokens": ["school", "assam", "class_11", "science_pcmb"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "ASSEB / AHSEC HS 1st Year Science Syllabus 2026-27 (NCERT-Aligned PCMB + English)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -661,7 +661,7 @@
     {
       "datasetId": "school_assam_class_12_pcb",
       "matchTokens": ["school", "assam", "class_12", "science_pcb"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "ASSEB / AHSEC HS 2nd Year Science Syllabus 2026-27 (NCERT-Aligned PCB + English)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -670,7 +670,7 @@
     {
       "datasetId": "school_assam_class_12_pcm",
       "matchTokens": ["school", "assam", "class_12", "science_pcm"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "ASSEB / AHSEC HS 2nd Year Science Syllabus 2026-27 (NCERT-Aligned PCM + English)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -679,7 +679,7 @@
     {
       "datasetId": "school_assam_class_12_pcmb",
       "matchTokens": ["school", "assam", "class_12", "science_pcmb"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "ASSEB / AHSEC HS 2nd Year Science Syllabus 2026-27 (NCERT-Aligned PCMB + English)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -688,7 +688,7 @@
     {
       "datasetId": "school_general_class_11_pcb",
       "matchTokens": ["school", "class_11", "science_pcb"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NCERT-Aligned Class 11 Core PCB Syllabus (Add state-specific language electives via Custom Add)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -697,7 +697,7 @@
     {
       "datasetId": "school_general_class_11_pcm",
       "matchTokens": ["school", "class_11", "science_pcm"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NCERT-Aligned Class 11 Core PCM Syllabus (Add state-specific language electives via Custom Add)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -706,7 +706,7 @@
     {
       "datasetId": "school_general_class_11_pcmb",
       "matchTokens": ["school", "class_11", "science_pcmb"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NCERT-Aligned Class 11 Core PCMB Syllabus",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -715,7 +715,7 @@
     {
       "datasetId": "school_general_class_11_commerce",
       "matchTokens": ["school", "class_11", "commerce"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NCERT-Aligned Class 11 Commerce Core Syllabus",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -724,7 +724,7 @@
     {
       "datasetId": "school_general_class_11_humanities",
       "matchTokens": ["school", "class_11", "humanities"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NCERT-Aligned Class 11 Humanities Core Syllabus",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -733,7 +733,7 @@
     {
       "datasetId": "school_general_class_12_pcb",
       "matchTokens": ["school", "class_12", "science_pcb"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NCERT-Aligned Class 12 Core PCB Syllabus",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -742,7 +742,7 @@
     {
       "datasetId": "school_general_class_12_pcm",
       "matchTokens": ["school", "class_12", "science_pcm"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NCERT-Aligned Class 12 Core PCM Syllabus",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -751,7 +751,7 @@
     {
       "datasetId": "school_general_class_12_pcmb",
       "matchTokens": ["school", "class_12", "science_pcmb"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NCERT-Aligned Class 12 Core PCMB Syllabus",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -760,7 +760,7 @@
     {
       "datasetId": "school_general_class_12_commerce",
       "matchTokens": ["school", "class_12", "commerce"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NCERT-Aligned Class 12 Commerce Core Syllabus",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -769,7 +769,7 @@
     {
       "datasetId": "school_general_class_12_humanities",
       "matchTokens": ["school", "class_12", "humanities"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NCERT-Aligned Class 12 Humanities Core Syllabus",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -778,7 +778,7 @@
     {
       "datasetId": "school_general_class_10",
       "matchTokens": ["school", "class_10"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NCERT-Aligned Class 10 Core Syllabus (Add regional MIL / optional subjects via Custom Add)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -787,7 +787,7 @@
     {
       "datasetId": "school_general_class_9",
       "matchTokens": ["school", "class_9"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NCERT-Aligned Class 9 Core Syllabus (Add regional MIL / optional subjects via Custom Add)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -796,34 +796,34 @@
     {
       "datasetId": "competitive_neet_ug",
       "matchTokens": ["competitive", "neet_ug"],
-      "datasetVersion": "2026.2",
-      "officialSourceRef": "NMC / NTA Official NEET (UG) 2026 Syllabus (All 50 Units + Experimental Skills)",
+      "datasetVersion": "2026.3",
+      "officialSourceRef": "NMC / NTA Official NEET (UG) 2026 Syllabus (All 50 Units + p-Block + Experimental Skills)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
-      "subjectKeys": ["ncert_11_physics", "ncert_12_physics", "ncert_11_chemistry", "ncert_12_chemistry", "ncert_11_biology", "ncert_12_biology", "exam_experimental_science"]
+      "subjectKeys": ["ncert_11_physics", "ncert_12_physics", "ncert_11_chemistry", "ncert_12_chemistry", "neet_jee_p_block", "ncert_11_biology", "ncert_12_biology", "exam_experimental_science"]
     },
     {
       "datasetId": "competitive_jee_main",
       "matchTokens": ["competitive", "jee_main"],
-      "datasetVersion": "2026.2",
-      "officialSourceRef": "NTA Official JEE Main Paper 1 Syllabus (Class 11 & 12 PCM + Experimental Skills)",
+      "datasetVersion": "2026.3",
+      "officialSourceRef": "NTA Official JEE Main Paper 1 Syllabus (Class 11 & 12 PCM + p-Block + Experimental Skills)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
-      "subjectKeys": ["ncert_11_physics", "ncert_12_physics", "ncert_11_chemistry", "ncert_12_chemistry", "ncert_11_maths", "ncert_12_maths", "exam_experimental_science"]
+      "subjectKeys": ["ncert_11_physics", "ncert_12_physics", "ncert_11_chemistry", "ncert_12_chemistry", "neet_jee_p_block", "ncert_11_maths", "ncert_12_maths", "exam_experimental_science"]
     },
     {
       "datasetId": "competitive_jee_advanced",
       "matchTokens": ["competitive", "jee_advanced"],
-      "datasetVersion": "2026.2",
-      "officialSourceRef": "IIT JEE Advanced Official Core Syllabus (Class 11 & 12 PCM + Experimental Skills)",
+      "datasetVersion": "2026.3",
+      "officialSourceRef": "IIT JEE Advanced Official Core Syllabus (Class 11 & 12 PCM + p-Block + Experimental Skills)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
-      "subjectKeys": ["ncert_11_physics", "ncert_12_physics", "ncert_11_chemistry", "ncert_12_chemistry", "ncert_11_maths", "ncert_12_maths", "exam_experimental_science"]
+      "subjectKeys": ["ncert_11_physics", "ncert_12_physics", "ncert_11_chemistry", "ncert_12_chemistry", "neet_jee_p_block", "ncert_11_maths", "ncert_12_maths", "exam_experimental_science"]
     },
     {
       "datasetId": "competitive_cuet_ug_science",
       "matchTokens": ["competitive", "cuet_ug", "science"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NTA CUET (UG) Syllabus (Class 12 Science Domains + English + General Test)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -832,7 +832,7 @@
     {
       "datasetId": "competitive_cuet_ug_commerce",
       "matchTokens": ["competitive", "cuet_ug", "commerce"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NTA CUET (UG) Syllabus (Class 12 Commerce Domains + English + General Test)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -841,7 +841,7 @@
     {
       "datasetId": "competitive_cuet_ug_humanities",
       "matchTokens": ["competitive", "cuet_ug", "humanities"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "NTA CUET (UG) Syllabus (Class 12 Humanities Domains + English + General Test)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
@@ -850,7 +850,7 @@
     {
       "datasetId": "competitive_upsc_cse",
       "matchTokens": ["competitive", "upsc"],
-      "datasetVersion": "2026.2",
+      "datasetVersion": "2026.3",
       "officialSourceRef": "UPSC Civil Services Examination Official Syllabus (Prelims GS + CSAT & Mains GS I-IV + Essay)",
       "verificationDate": "2026-11-22",
       "isComplete": true,
